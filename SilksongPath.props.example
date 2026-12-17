@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Copy this file to SilksongPath.props and point it at your Hollow Knight Silksong install directory. -->
+    <SilksongFolder>/path/to/Hollow Knight Silksong</SilksongFolder>
+  </PropertyGroup>
+</Project>

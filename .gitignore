@@ -1,0 +1,30 @@
+# Build outputs
+bin/
+obj/
+dist/
+out/
+artifacts/
+
+# Local game path override
+SilksongPath.props
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE / Editor
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Release packages
+*.zip
+*.nupkg
+thunderstore/build/
+
+# OS files
+.DS_Store
+Thumbs.db

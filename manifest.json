@@ -1,0 +1,9 @@
+{
+  "name": "NativeMapTravel",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/ProjectBuddle/NativeMapTravel",
+  "description": "Fast-travel directly from Silksong's native world map by hovering over discovered benches, Bellways, or Ventrica stops and holding a button.",
+  "dependencies": [
+    "BepInEx-BepInExPack_Silksong-5.4.2304"
+  ]
+}
