@@ -2,16 +2,16 @@
 
 Fast-travel directly from the in-game world map in *Hollow Knight: Silksong* (base game and *Sea of Sorrow*).
 
-Hover over any discovered bench pin—or optionally an unlocked Bellway station or Ventrica stop—on the zoomed map and hold the warp button briefly to travel there with a standard fade and bench respawn transition.
+Hover over any discovered bench pin (or optionally an unlocked Bellway station or Ventrica stop) on the zoomed map and hold the warp button briefly to travel there with a standard fade and bench respawn transition.
 
 ## Features
 
-- **Native map integration** — Works directly on the zoomed world map with no separate warp menu or toggle mode.
-- **Controller-first navigation** — Subtle magnetic pin snapping when panning near eligible pins, paired with a tooltip showing destination name, area, device-matched button prompt (Xbox / PlayStation / Switch / Keyboard), and hold progress.
-- **Hold-to-warp** — Brief hold (`0.4s` default) avoids accidental triggers and preserves normal map marker placement on empty map space.
-- **Dynamic pin discovery** — Reads pins, scene respawn metadata, and unlock flags directly from the game, backed by an override table for edge cases and multi-bench rooms. Does not alter vanilla save files.
-- **Soft-lock protection** — Blocks warping during boss encounters, locked combat arenas, capture sequences, memory/cutscene states, and active transitions.
-- **Live configuration** — Configurable in-game via [BepInEx Configuration Manager](https://github.com/BepInEx/BepInEx.ConfigurationManager) (`F1`).
+- **Native map integration**: works directly on the zoomed world map with no separate warp menu or toggle mode.
+- **Controller-first navigation**: subtle magnetic pin snapping when panning near eligible pins, paired with a tooltip showing the destination name, area, device-matched button prompt (Xbox, PlayStation, Switch, or keyboard), and hold progress.
+- **Hold-to-warp**: brief hold (`0.4s` default) avoids accidental triggers and keeps normal map marker placement intact on empty map space.
+- **Dynamic pin discovery**: reads pins, scene respawn metadata, and unlock flags directly from the game, backed by an override table for edge cases and multi-bench rooms. Does not alter vanilla save files.
+- **Soft-lock protection**: blocks warping during boss fights, locked combat arenas, capture sequences, memory/cutscene states, and active transitions.
+- **Live configuration**: configurable in-game via [BepInEx Configuration Manager](https://github.com/BepInEx/BepInEx.ConfigurationManager) (`F1`).
 
 ## Configuration
 

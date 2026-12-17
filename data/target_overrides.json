@@ -1,3 +1,158 @@
 {
-  "overrides": []
+  "overrides": [
+    {
+      "sceneName": "Bellway_01",
+      "kind": "Bellway",
+      "displayName": "Bellway - Bone Bottom",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedFastTravel"
+    },
+    {
+      "sceneName": "Bellway_02",
+      "kind": "Bellway",
+      "displayName": "Bellway - Deep Docks",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedDocksStation"
+    },
+    {
+      "sceneName": "Bellway_03",
+      "kind": "Bellway",
+      "displayName": "Bellway - Far Fields",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedBoneforestEastStation"
+    },
+    {
+      "sceneName": "Bellway_04",
+      "kind": "Bellway",
+      "displayName": "Bellway - Greymoor",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedGreymoorStation"
+    },
+    {
+      "sceneName": "Belltown_basement",
+      "kind": "Bellway",
+      "displayName": "Bellway - Bellhart",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedBelltownStation"
+    },
+    {
+      "sceneName": "Bellway_08",
+      "kind": "Bellway",
+      "displayName": "Bellway - Blasted Steps",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedCoralTowerStation"
+    },
+    {
+      "sceneName": "Bellway_City",
+      "kind": "Bellway",
+      "displayName": "Bellway - Grand Bellway",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedCityStation"
+    },
+    {
+      "sceneName": "Slab_06",
+      "kind": "Bellway",
+      "displayName": "Bellway - The Slab",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedPeakStation"
+    },
+    {
+      "sceneName": "Shellwood_19",
+      "kind": "Bellway",
+      "displayName": "Bellway - Shellwood",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedShellwoodStation"
+    },
+    {
+      "sceneName": "Bone_05",
+      "kind": "Bellway",
+      "displayName": "Bellway - The Marrow",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedFastTravel"
+    },
+    {
+      "sceneName": "Bellway_Shadow",
+      "kind": "Bellway",
+      "displayName": "Bellway - Bilewater",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedShadowStation"
+    },
+    {
+      "sceneName": "Bellway_Aqueduct",
+      "kind": "Bellway",
+      "displayName": "Bellway - Putrified Ducts",
+      "entryGateName": "door_fastTravelExit",
+      "unlockPlayerDataBool": "UnlockedAqueductStation"
+    },
+    {
+      "sceneName": "Tube_Hub",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - Terminus",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": ""
+    },
+    {
+      "sceneName": "Song_01b",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - Choral Chambers",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": "UnlockedSongTube"
+    },
+    {
+      "sceneName": "Under_22",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - Underworks",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": "UnlockedUnderTube"
+    },
+    {
+      "sceneName": "Bellway_City",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - Grand Bellway",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": "UnlockedCityBellwayTube"
+    },
+    {
+      "sceneName": "Hang_06b",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - High Halls",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": "UnlockedHangTube"
+    },
+    {
+      "sceneName": "Song_Enclave_Tube",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - Songclave",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": "UnlockedEnclaveTube"
+    },
+    {
+      "sceneName": "Arborium_Tube",
+      "kind": "Ventrica",
+      "displayName": "Ventrica - Memorium",
+      "entryGateName": "door_tubeEnter",
+      "unlockPlayerDataBool": "UnlockedArboriumTube"
+    },
+    {
+      "sceneName": "Bonetown",
+      "kind": "Bench",
+      "displayName": "Bone Bottom Bench",
+      "respawnMarkerName": "Death Respawn Marker",
+      "respawnType": 1
+    },
+    {
+      "sceneName": "Belltown",
+      "kind": "Bench",
+      "displayName": "Bellhart Bench",
+      "respawnMarkerName": "Death Respawn Marker",
+      "respawnType": 1
+    },
+    {
+      "sceneName": "Bay_01",
+      "kind": "Bench",
+      "displayName": "Pharloom Bay Bench",
+      "respawnMarkerName": "",
+      "respawnType": 1
+    }
+  ]
 }
