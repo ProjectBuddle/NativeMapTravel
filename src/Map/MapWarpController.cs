@@ -90,9 +90,11 @@ internal sealed class MapWarpController
             _wasZoomedActive = true;
             _input.OnMapEntered();
             _discovery.InvalidateCache();
+            _overlay.BindNativeAssets(mapManager);
         }
 
-        var inputHandler = GameMapInputHandlerField?.GetValue(gameMap) as InputHandler ?? ManagerSingleton<InputHandler>.Instance;
+        var inputHandler = GameMapInputHandlerField?.GetValue(gameMap) as InputHandler
+                           ?? (GameManager.instance != null ? GameManager.instance.inputHandler : null);
         _lastInputHandler = inputHandler;
 
         float dt = Time.unscaledDeltaTime;

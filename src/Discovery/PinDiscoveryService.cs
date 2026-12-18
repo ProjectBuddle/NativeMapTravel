@@ -120,7 +120,7 @@ internal sealed class PinDiscoveryService
                 continue;
             }
 
-            if (!IsTargetEnabledAndUnlocked(kind, sceneName, pd, overrideEntry))
+            if (!IsTargetEnabledAndUnlocked(kind, sceneName, parentScene, pd, overrideEntry))
             {
                 continue;
             }
@@ -367,6 +367,7 @@ internal sealed class PinDiscoveryService
     private bool IsTargetEnabledAndUnlocked(
         WarpTargetKind kind,
         string sceneName,
+        GameMapScene parentScene,
         PlayerData pd,
         TargetOverrideEntry? overrideEntry)
     {
@@ -379,7 +380,30 @@ internal sealed class PinDiscoveryService
                     return false;
                 }
 
-                return _visitedBenches.HasVisitedScene(sceneName);
+                // Vanilla Silksong does not consistently populate scenesEncounteredBench for all benches;
+                // active bench MapPins are already gated by MapPin.CanBeActive() and MapPinConditional,
+                // so verifying the room has been visited (or recorded as a respawn/bench) covers existing saves.
+                if (_visitedBenches.HasVisitedScene(sceneName))
+                {
+                    return true;
+                }
+
+                if (parentScene.IsVisited)
+                {
+                    return true;
+                }
+
+                if (pd.scenesVisited != null && pd.scenesVisited.Contains(sceneName))
+                {
+                    return true;
+                }
+
+                if (pd.scenesMapped != null && pd.scenesMapped.Contains(sceneName))
+                {
+                    return true;
+                }
+
+                return false;
 
             case WarpTargetKind.Bellway:
                 if (!_config.AllowBellways.Value)
@@ -440,9 +464,10 @@ internal sealed class PinDiscoveryService
     private bool TryClassifyPin(MapPin pin, string sceneName, out WarpTargetKind kind)
     {
         string objName = pin.name ?? string.Empty;
+        string parentName = pin.transform.parent != null ? pin.transform.parent.name : string.Empty;
         var sr = pin.GetComponent<SpriteRenderer>();
         string spriteName = sr != null && sr.sprite != null ? sr.sprite.name : string.Empty;
-        string combined = $"{objName} {spriteName}";
+        string combined = $"{objName} {spriteName} {parentName}";
 
         if (ContainsToken(combined, "tube") || ContainsToken(combined, "ventrica") || ContainsToken(combined, "subway"))
         {
@@ -473,12 +498,16 @@ internal sealed class PinDiscoveryService
 
         if (_overrides.TryGetKindOverride(sceneName, objName, out kind))
         {
-            // Only apply a scene-level override to an unrecognized pin if pinNameContains matched or this scene has a dedicated fast-travel pin.
             var entry = _overrides.FindMatch(sceneName, kind, objName);
             if (entry != null && !string.IsNullOrEmpty(entry.pinNameContains))
             {
                 return true;
             }
+        }
+
+        if (_config.VerboseLogging.Value && !_loggedPinSummary)
+        {
+            NativeMapTravelPlugin.Log.LogInfo($"Unclassified active pin '{objName}' (sprite='{spriteName}', scene='{sceneName}').");
         }
 
         kind = WarpTargetKind.Bench;

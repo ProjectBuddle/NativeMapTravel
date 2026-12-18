@@ -8,7 +8,7 @@ using UnityEngine;
 namespace NativeMapTravel.Discovery;
 
 [Serializable]
-internal sealed class VisitedBenchRecord
+public sealed class VisitedBenchRecord
 {
     public string sceneName = string.Empty;
     public string respawnMarkerName = string.Empty;
@@ -18,7 +18,7 @@ internal sealed class VisitedBenchRecord
 }
 
 [Serializable]
-internal sealed class VisitedBenchSaveFile
+public sealed class VisitedBenchSaveFile
 {
     public int profileId;
     public VisitedBenchRecord[] benches = Array.Empty<VisitedBenchRecord>();
@@ -43,29 +43,26 @@ internal sealed class VisitedBenchStore
         _byScene.Clear();
 
         string path = GetSlotPath(profileId);
-        if (!File.Exists(path))
+        if (File.Exists(path))
         {
-            SyncFromPlayerData();
-            return;
-        }
-
-        try
-        {
-            var data = JsonUtility.FromJson<VisitedBenchSaveFile>(File.ReadAllText(path));
-            if (data?.benches != null)
+            try
             {
-                foreach (var record in data.benches)
+                var data = JsonUtility.FromJson<VisitedBenchSaveFile>(File.ReadAllText(path));
+                if (data?.benches != null)
                 {
-                    if (record != null && !string.IsNullOrEmpty(record.sceneName))
+                    foreach (var record in data.benches)
                     {
-                        AddInMemory(record);
+                        if (record != null && !string.IsNullOrEmpty(record.sceneName))
+                        {
+                            AddInMemory(record);
+                        }
                     }
                 }
             }
-        }
-        catch (Exception ex)
-        {
-            NativeMapTravelPlugin.Log.LogWarning($"Could not read visited bench cache for slot {profileId}: {ex.Message}");
+            catch (Exception ex)
+            {
+                NativeMapTravelPlugin.Log.LogWarning($"Could not read visited bench cache for slot {profileId}: {ex.Message}");
+            }
         }
 
         SyncFromPlayerData();
@@ -111,7 +108,7 @@ internal sealed class VisitedBenchStore
             {
                 sceneName = pd.respawnScene,
                 respawnMarkerName = pd.respawnMarkerName,
-                respawnType = pd.respawnType,
+                respawnType = pd.respawnType > 0 ? pd.respawnType : 1,
                 facingRight = true,
                 mapZone = (int)pd.mapZone
             });

@@ -67,15 +67,17 @@ internal sealed class WarpExecutor
                 $"Warping to {target.Kind} '{target.DisplayName}' (scene={target.SceneName}, marker={target.RespawnMarkerName}, gate={target.EntryGateName}).");
         }
 
-        PlayWarpConfirmSound(hc.transform.position);
+        PlayWarpConfirmSound(((Component)hc).transform.position);
         TearDownMapAndInventory(gm, pd);
 
-        // Wait one unscaled frame so inventory FSM teardown completes and timeScale unpauses
+        // Wait two unscaled frames so inventory FSM teardown completes and timeScale unpauses
         // before BeginSceneTransitionRoutine ticks its fade timer with Time.deltaTime.
         yield return null;
+        yield return null;
 
-        if (Time.timeScale <= 0.01f)
+        if (gm.isPaused || Time.timeScale <= 0.01f)
         {
+            gm.SetIsInventoryOpen(false);
             Time.timeScale = 1f;
         }
 

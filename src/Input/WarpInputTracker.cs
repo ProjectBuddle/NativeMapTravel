@@ -1,5 +1,7 @@
 using System;
+using System.Reflection;
 using GlobalEnums;
+using HarmonyLib;
 using InControl;
 using NativeMapTravel.Config;
 using UnityEngine;
@@ -8,22 +10,28 @@ namespace NativeMapTravel.Input;
 
 internal readonly struct PromptGlyphInfo
 {
-    public string TextBadge { get; }
     public Sprite? NativeSprite { get; }
     public string NativeSymbol { get; }
+    public ButtonSkinType SkinType { get; }
     public bool IsMouse { get; }
 
-    public PromptGlyphInfo(string textBadge, Sprite? nativeSprite, string nativeSymbol, bool isMouse)
+    public PromptGlyphInfo(Sprite? nativeSprite, string nativeSymbol, ButtonSkinType skinType, bool isMouse)
     {
-        TextBadge = textBadge;
         NativeSprite = nativeSprite;
         NativeSymbol = nativeSymbol;
+        SkinType = skinType;
         IsMouse = isMouse;
     }
 }
 
 internal sealed class WarpInputTracker
 {
+    private static readonly MethodInfo? GetSkinByControlMethod =
+        AccessTools.Method(typeof(UIButtonSkins), "GetButtonSkinFor", new[] { typeof(InputControlType) });
+
+    private static readonly MethodInfo? GetSkinByStringMethod =
+        AccessTools.Method(typeof(UIButtonSkins), "GetButtonSkinFor", new[] { typeof(string) });
+
     private readonly ModConfig _config;
 
     private Vector3 _lastMousePosition;
@@ -79,19 +87,12 @@ internal sealed class WarpInputTracker
         if (inputHandler != null)
         {
             Vector2 stick = inputHandler.GetSticksInput(out _);
-            if (stick.sqrMagnitude > 0.02f)
-            {
-                _usingMouseCursor = false;
-            }
-
-            if (IsControllerWarpButtonPressed(inputHandler) || IsKeyboardWarpKeyPressed())
+            if (stick.sqrMagnitude > 0.02f || IsControllerWarpButtonPressed(inputHandler))
             {
                 _usingMouseCursor = false;
             }
         }
     }
-
-    public bool IsInOpenGracePeriod => _mapOpenGraceTimer > 0f;
 
     public bool IsWarpButtonHeld(InputHandler? inputHandler)
     {
@@ -115,6 +116,14 @@ internal sealed class WarpInputTracker
             return true;
         }
 
+        // Fallback for custom MenuSubmit bindings when using default confirm config.
+        if (inputHandler?.inputActions != null &&
+            (_config.ControllerButton.Value == InputControlType.Action1 || _config.KeyboardKey.Value == KeyCode.Return) &&
+            inputHandler.inputActions.MenuSubmit.IsPressed)
+        {
+            return true;
+        }
+
         return false;
     }
 
@@ -134,9 +143,18 @@ internal sealed class WarpInputTracker
 
     public PromptGlyphInfo ResolvePromptGlyph(InputHandler? inputHandler)
     {
+        var ui = UIManager.instance;
+        var skins = ui != null ? ui.uiButtonSkins : null;
+
         if (IsUsingMouseCursor)
         {
-            return new PromptGlyphInfo("LMB", null, string.Empty, isMouse: true);
+            var mouseSkin = InvokeSkinByString(skins, "LeftButton");
+            if (mouseSkin != null && mouseSkin.sprite != null)
+            {
+                return new PromptGlyphInfo(mouseSkin.sprite, mouseSkin.symbol ?? string.Empty, mouseSkin.skinType, isMouse: true);
+            }
+
+            return new PromptGlyphInfo(skins != null ? skins.leftMouseButton : null, string.Empty, ButtonSkinType.SQUARE, isMouse: true);
         }
 
         bool isKeyboard = inputHandler != null &&
@@ -144,30 +162,36 @@ internal sealed class WarpInputTracker
 
         if (isKeyboard)
         {
-            Sprite? sprite = null;
-            string symbol = string.Empty;
             var key = _config.KeyboardKey.Value;
-
-            if (key == KeyCode.Return || key == KeyCode.Space)
+            var skin = InvokeSkinByString(skins, KeyCodeToButtonSkinName(key));
+            if (skin != null && skin.sprite != null)
             {
-                TryGetNativeSkin(HeroActionButton.MENU_SUBMIT, out sprite, out symbol);
+                return new PromptGlyphInfo(skin.sprite, skin.symbol ?? string.Empty, skin.skinType, isMouse: false);
             }
 
-            return new PromptGlyphInfo(FormatKeyCode(key), sprite, symbol, isMouse: false);
+            var fallback = skins != null ? skins.GetButtonSkinFor(HeroActionButton.MENU_SUBMIT) : null;
+            if (fallback != null && fallback.sprite != null)
+            {
+                return new PromptGlyphInfo(fallback.sprite, fallback.symbol ?? string.Empty, fallback.skinType, isMouse: false);
+            }
+
+            return new PromptGlyphInfo(null, string.Empty, ButtonSkinType.BLANK, isMouse: false);
         }
 
         var control = _config.ControllerButton.Value;
-        GamepadType padType = GetActiveGamepadType(inputHandler);
-
-        Sprite? padSprite = null;
-        string padSymbol = string.Empty;
-        if (control == InputControlType.Action1)
+        var padSkin = InvokeSkinByControl(skins, control);
+        if (padSkin != null && padSkin.sprite != null)
         {
-            TryGetNativeSkin(HeroActionButton.MENU_SUBMIT, out padSprite, out padSymbol);
+            return new PromptGlyphInfo(padSkin.sprite, padSkin.symbol ?? string.Empty, padSkin.skinType, isMouse: false);
         }
 
-        string label = FormatGamepadButton(control, padType);
-        return new PromptGlyphInfo(label, padSprite, padSymbol, isMouse: false);
+        var submitSkin = skins != null ? skins.GetButtonSkinFor(HeroActionButton.MENU_SUBMIT) : null;
+        if (submitSkin != null && submitSkin.sprite != null)
+        {
+            return new PromptGlyphInfo(submitSkin.sprite, submitSkin.symbol ?? string.Empty, submitSkin.skinType, isMouse: false);
+        }
+
+        return new PromptGlyphInfo(null, string.Empty, ButtonSkinType.CONTROLLER, isMouse: false);
     }
 
     private bool IsControllerWarpButtonPressed(InputHandler? inputHandler)
@@ -209,79 +233,64 @@ internal sealed class WarpInputTracker
         return key == KeyCode.Return && UnityEngine.Input.GetKey(KeyCode.Space);
     }
 
-    private static void TryGetNativeSkin(HeroActionButton action, out Sprite? sprite, out string symbol)
+    private static ButtonSkin? InvokeSkinByControl(UIButtonSkins? skins, InputControlType control)
     {
-        sprite = null;
-        symbol = string.Empty;
+        if (skins == null || GetSkinByControlMethod == null)
+        {
+            return null;
+        }
 
         try
         {
-            var ui = UIManager.instance;
-            var skins = ui != null ? ui.uiButtonSkins : null;
-            if (skins == null)
-            {
-                return;
-            }
-
-            var skin = skins.GetButtonSkinFor(action);
-            if (skin != null)
-            {
-                sprite = skin.sprite;
-                symbol = skin.symbol ?? string.Empty;
-            }
+            return GetSkinByControlMethod.Invoke(skins, new object[] { control }) as ButtonSkin;
         }
         catch
         {
-            // Fall back cleanly to text badge.
+            return null;
         }
     }
 
-    private static GamepadType GetActiveGamepadType(InputHandler? inputHandler)
+    private static ButtonSkin? InvokeSkinByString(UIButtonSkins? skins, string keyName)
     {
-        if (inputHandler == null)
+        if (skins == null || GetSkinByStringMethod == null || string.IsNullOrEmpty(keyName))
         {
-            return GamepadType.XBOX_ONE;
+            return null;
         }
 
-        if (inputHandler.ActiveGamepadAlias != GamepadType.NONE && inputHandler.ActiveGamepadAlias != GamepadType.UNKNOWN)
+        try
         {
-            return inputHandler.ActiveGamepadAlias;
+            return GetSkinByStringMethod.Invoke(skins, new object[] { keyName }) as ButtonSkin;
         }
-
-        return inputHandler.activeGamepadType;
-    }
-
-    private static string FormatGamepadButton(InputControlType control, GamepadType padType)
-    {
-        bool isPlayStation = padType == GamepadType.PS4 || padType == GamepadType.PS5 ||
-                             padType == GamepadType.PS3_WIN || padType == GamepadType.PS_VITA;
-        bool isSwitch = padType == GamepadType.SWITCH_JOYCON_DUAL || padType == GamepadType.SWITCH_PRO_CONTROLLER ||
-                        padType == GamepadType.WII_U_GAMEPAD || padType == GamepadType.WII_U_PRO_CONTROLLER ||
-                        padType.ToString().IndexOf("SWITCH", StringComparison.OrdinalIgnoreCase) >= 0;
-
-        return control switch
+        catch
         {
-            InputControlType.Action1 => isPlayStation ? "Cross" : isSwitch ? "B" : "A",
-            InputControlType.Action2 => isPlayStation ? "Circle" : isSwitch ? "A" : "B",
-            InputControlType.Action3 => isPlayStation ? "Square" : isSwitch ? "Y" : "X",
-            InputControlType.Action4 => isPlayStation ? "Triangle" : isSwitch ? "X" : "Y",
-            InputControlType.LeftBumper => isPlayStation ? "L1" : isSwitch ? "L" : "LB",
-            InputControlType.RightBumper => isPlayStation ? "R1" : isSwitch ? "R" : "RB",
-            InputControlType.LeftTrigger => isPlayStation ? "L2" : isSwitch ? "ZL" : "LT",
-            InputControlType.RightTrigger => isPlayStation ? "R2" : isSwitch ? "ZR" : "RT",
-            _ => control.ToString()
-        };
+            return null;
+        }
     }
 
-    private static string FormatKeyCode(KeyCode key)
+    private static string KeyCodeToButtonSkinName(KeyCode key)
     {
         return key switch
         {
-            KeyCode.Return => "Enter",
+            KeyCode.Return => "Return",
+            KeyCode.KeypadEnter => "PadEnter",
             KeyCode.Space => "Space",
-            KeyCode.LeftShift or KeyCode.RightShift => "Shift",
-            KeyCode.LeftControl or KeyCode.RightControl => "Ctrl",
-            KeyCode.LeftAlt or KeyCode.RightAlt => "Alt",
+            KeyCode.Alpha0 => "Key0",
+            KeyCode.Alpha1 => "Key1",
+            KeyCode.Alpha2 => "Key2",
+            KeyCode.Alpha3 => "Key3",
+            KeyCode.Alpha4 => "Key4",
+            KeyCode.Alpha5 => "Key5",
+            KeyCode.Alpha6 => "Key6",
+            KeyCode.Alpha7 => "Key7",
+            KeyCode.Alpha8 => "Key8",
+            KeyCode.Alpha9 => "Key9",
+            KeyCode.UpArrow => "UpArrow",
+            KeyCode.DownArrow => "DownArrow",
+            KeyCode.LeftArrow => "LeftArrow",
+            KeyCode.RightArrow => "RightArrow",
+            KeyCode.Mouse0 => "LeftButton",
+            KeyCode.Mouse1 => "RightButton",
+            KeyCode.Mouse2 => "MiddleButton",
             _ => key.ToString()
         };
     }

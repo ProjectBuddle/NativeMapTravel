@@ -231,7 +231,8 @@ internal sealed class WarpEligibilityGuard
             }
         }
 
-        if (IsInsideBlockedNoTeleportRegion(hc.transform.position))
+        Vector2 heroPos = ((Component)hc).transform.position;
+        if (IsInsideBlockedNoTeleportRegion(heroPos))
         {
             reason = "Cannot warp here";
             return true;
