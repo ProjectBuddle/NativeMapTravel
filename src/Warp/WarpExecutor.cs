@@ -61,11 +61,8 @@ internal sealed class WarpExecutor
             yield break;
         }
 
-        if (NativeMapTravelPlugin.ConfigValues?.VerboseLogging.Value == true)
-        {
-            NativeMapTravelPlugin.Log.LogInfo(
-                $"Warping to {target.Kind} '{target.DisplayName}' (scene={target.SceneName}, marker={target.RespawnMarkerName}, gate={target.EntryGateName}).");
-        }
+        NativeMapTravelPlugin.Log.LogInfo(
+            $"Warping to {target.Kind} '{target.DisplayName}' (scene={target.SceneName}, marker={target.RespawnMarkerName}, gate={target.EntryGateName}).");
 
         PlayWarpConfirmSound(((Component)hc).transform.position);
         TearDownMapAndInventory(gm, pd);
@@ -75,10 +72,10 @@ internal sealed class WarpExecutor
         yield return null;
         yield return null;
 
-        if (gm.isPaused || Time.timeScale <= 0.01f)
+        if (pd.isInventoryOpen || gm.isPaused || Time.timeScale <= 0.01f)
         {
             gm.SetIsInventoryOpen(false);
-            Time.timeScale = 1f;
+            gm.SetTimeScale(1f);
         }
 
         CleanupBenchStateBeforeWarp(hc, pd);
@@ -207,7 +204,7 @@ internal sealed class WarpExecutor
 
         if (Time.timeScale <= 0.01f && !gm.isPaused && !pd.isInventoryOpen)
         {
-            Time.timeScale = 1f;
+            gm.SetTimeScale(1f);
             needsRecovery = true;
         }
 

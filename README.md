@@ -23,7 +23,7 @@ All options live in `BepInEx/config/com.projectbuddle.silksong.nativemaptravel.c
 | `AllowBellways` | `true` | Allow warping from unlocked Bellway station pins |
 | `AllowVentrica` | `true` | Allow warping from unlocked Ventrica stop pins |
 | `HoldDuration` | `0.4` | Seconds to hold the warp button to confirm travel |
-| `SnapRadius` | `1.15` | Magnetic pin snap radius on the zoomed map |
+| `SnapRadius` | `0.75` | Magnetic pin snap radius on the zoomed map |
 | `ControllerButton` | `Action1` | InControl button used on gamepads (`Action1` = Xbox A / PS Cross / Switch B) |
 | `KeyboardKey` | `Return` | Primary keyboard key (also accepts `Space` when set to `Return`) |
 | `EnableMouseSupport` | `true` | Allow hovering pins with the mouse cursor and holding left-click |

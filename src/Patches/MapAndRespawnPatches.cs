@@ -1,3 +1,4 @@
+using System.Reflection;
 using GlobalEnums;
 using HarmonyLib;
 using NativeMapTravel.Warp;
@@ -8,6 +9,43 @@ namespace NativeMapTravel.Patches;
 [HarmonyPatch]
 internal static class MapAndRespawnPatches
 {
+    private static readonly FieldInfo? ZoomedBoundsField = AccessTools.Field(typeof(GameMap), "ZoomedBounds");
+    private static readonly FieldInfo? MapMarkerBoundsField = AccessTools.Field(typeof(GameMap), "MapMarkerBounds");
+    private static readonly FieldInfo? PanMinXField = AccessTools.Field(typeof(GameMap), "panMinX");
+    private static readonly FieldInfo? PanMaxXField = AccessTools.Field(typeof(GameMap), "panMaxX");
+    private static readonly FieldInfo? PanMinYField = AccessTools.Field(typeof(GameMap), "panMinY");
+    private static readonly FieldInfo? PanMaxYField = AccessTools.Field(typeof(GameMap), "panMaxY");
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(GameMap), "CalculateMapScrollBounds")]
+    private static void GameMap_CalculateMapScrollBounds_Postfix(GameMap __instance)
+    {
+        if (__instance == null || ZoomedBoundsField == null || MapMarkerBoundsField == null)
+        {
+            return;
+        }
+
+        if (MapMarkerBoundsField.GetValue(__instance) is not Bounds fullBounds)
+        {
+            return;
+        }
+
+        // Expand zoomed pan limits to the full map bounds (plus a small margin) so pins along
+        // the outer edges of the map can always be brought under the center reticle.
+        const float edgePadding = 2.5f;
+        var expanded = new Bounds(
+            fullBounds.center,
+            new Vector3(
+                fullBounds.size.x + edgePadding * 2f,
+                fullBounds.size.y + edgePadding * 2f,
+                fullBounds.size.z));
+
+        ZoomedBoundsField.SetValue(__instance, expanded);
+        PanMinXField?.SetValue(__instance, expanded.min.x);
+        PanMaxXField?.SetValue(__instance, expanded.max.x);
+        PanMinYField?.SetValue(__instance, expanded.min.y);
+        PanMaxYField?.SetValue(__instance, expanded.max.y);
+    }
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GameMap), "Update")]
     private static void GameMap_Update_Postfix(GameMap __instance)

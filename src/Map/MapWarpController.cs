@@ -118,11 +118,17 @@ internal sealed class MapWarpController
         var targets = _discovery.GetActiveTargets(gameMap);
         WarpTarget? nearest = FindNearestTarget(targets, cursorWorldPos, _config.SnapRadius.Value);
 
-        if (nearest != _hoveredTarget)
+        string? nearestId = nearest?.Id;
+        string? previousId = _hoveredTarget?.Id;
+        if (!string.Equals(nearestId, previousId, System.StringComparison.Ordinal))
         {
             _hoveredTarget = nearest;
             _holdTimer = 0f;
             _lastEligibilityTime = -10f;
+        }
+        else
+        {
+            _hoveredTarget = nearest;
         }
 
         if (_hoveredTarget != null && canPan && !_input.IsUsingMouseCursor)

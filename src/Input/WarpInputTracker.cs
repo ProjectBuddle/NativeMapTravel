@@ -116,12 +116,21 @@ internal sealed class WarpInputTracker
             return true;
         }
 
-        // Fallback for custom MenuSubmit bindings when using default confirm config.
+        // Fallback for Silksong's native Submit binding (includes Jump/Confirm on keyboard and custom remaps)
+        // when using default confirm config.
         if (inputHandler?.inputActions != null &&
-            (_config.ControllerButton.Value == InputControlType.Action1 || _config.KeyboardKey.Value == KeyCode.Return) &&
-            inputHandler.inputActions.MenuSubmit.IsPressed)
+            (_config.ControllerButton.Value == InputControlType.Action1 || _config.KeyboardKey.Value == KeyCode.Return))
         {
-            return true;
+            if (inputHandler.inputActions.MenuSubmit.IsPressed)
+            {
+                return true;
+            }
+
+            if (Platform.Current != null &&
+                Platform.Current.GetMenuAction(inputHandler.inputActions, ignoreAttack: true, isContinuous: true) == Platform.MenuActions.Submit)
+            {
+                return true;
+            }
         }
 
         return false;

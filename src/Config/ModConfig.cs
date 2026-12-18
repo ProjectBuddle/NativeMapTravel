@@ -68,10 +68,10 @@ internal sealed class ModConfig
         SnapRadius = config.Bind(
             "2. Map Controls",
             "SnapRadius",
-            1.15f,
+            0.75f,
             new ConfigDescription(
                 "Selection and magnetic snap radius around eligible map pins (in map units).",
-                new AcceptableValueRange<float>(0.25f, 3.0f),
+                new AcceptableValueRange<float>(0.2f, 2.5f),
                 new ConfigurationManagerAttributes { Order = 30, DispName = "Pin Snap Radius" }));
 
         SnapStrength = config.Bind(
