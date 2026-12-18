@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using GlobalEnums;
 using HarmonyLib;
@@ -22,12 +23,11 @@ internal sealed class MapWarpOverlay
     private static readonly int HideTriggerHash = Animator.StringToHash("hide");
 
     private static readonly FieldInfo? PaneListTitleTextField = AccessTools.Field(typeof(InventoryPaneList), "currentPaneText");
-    private static readonly FieldInfo? MapManagerKeyTextField = AccessTools.Field(typeof(InventoryMapManager), "keyText");
 
     private static readonly Color BoneWhite = new(0.95f, 0.92f, 0.86f, 0.98f);
     private static readonly Color HoldArcColor = new(0.98f, 0.95f, 0.89f, 0.98f);
-    private static readonly Color BlockedColor = new(0.84f, 0.36f, 0.38f, 0.92f);
-    private static readonly Color ShadowColor = new(0.04f, 0.03f, 0.05f, 0.82f);
+    private static readonly Color BlockedColor = new(0.84f, 0.36f, 0.38f, 0.94f);
+    private static readonly Color ShadowColor = new(0.03f, 0.02f, 0.04f, 0.85f);
 
     private GameObject? _root;
     private RectTransform? _canvasRect;
@@ -36,7 +36,7 @@ internal sealed class MapWarpOverlay
     private RectTransform? _pinFleurGroup;
     private Animator? _leftFleurAnimator;
     private Animator? _rightFleurAnimator;
-    private Image[] _fleurImages = System.Array.Empty<Image>();
+    private Image[] _fleurImages = Array.Empty<Image>();
     private string? _activeFleurTargetId;
     private bool _fleursVisible;
     private float _fleurHideTimer;
@@ -48,59 +48,37 @@ internal sealed class MapWarpOverlay
     private LayoutElement? _promptLayoutElement;
     private Image? _buttonImage;
     private Image? _holdArcImage;
-    private TextMeshProUGUI? _buttonSymbolTmp;
-    private Text? _buttonSymbolFallback;
+    private Text? _buttonSymbolText;
 
-    private TextMeshProUGUI? _labelTmp;
-    private Text? _labelFallback;
+    private Text? _labelText;
 
-    private TMP_FontAsset? _headerFont;
-    private Material? _headerCleanMaterial;
+    private Font? _nativeMenuFont;
     private Color _headerColor = BoneWhite;
-    private float _headerCharacterSpacing;
-    private float _headerFontSize = 44f;
-
-    private TMP_FontAsset? _keyFont;
-    private Material? _keyCleanMaterial;
+    private int _headerFontSize = 44;
 
     private Sprite? _arcSprite;
-    private Font? _fallbackFont;
     private bool _boundNativeAssets;
     private bool _fleursCloned;
 
     public void BindNativeAssets(InventoryMapManager? mapManager)
     {
-        if (mapManager != null && (!_boundNativeAssets || _headerFont == null))
+        if (!_boundNativeAssets || _nativeMenuFont == null)
         {
-            var paneList = mapManager.GetComponentInParent<InventoryPaneList>();
-            var titleTmp = paneList != null ? PaneListTitleTextField?.GetValue(paneList) as TextMeshPro : null;
-            if (titleTmp != null && titleTmp.font != null)
+            if (_nativeMenuFont == null)
             {
-                _headerFont = titleTmp.font;
-                _headerCleanMaterial = CreateCleanSdfMaterial(_headerFont);
-                _headerColor = titleTmp.color.a > 0.1f ? titleTmp.color : BoneWhite;
-                _headerCharacterSpacing = titleTmp.characterSpacing;
-                _headerFontSize = ComputeReferenceFontSize(titleTmp);
-                _boundNativeAssets = true;
+                _nativeMenuFont = FindNativeMenuFont();
             }
 
-            var keyText = MapManagerKeyTextField?.GetValue(mapManager) as TMP_Text;
-            if (keyText != null && keyText.font != null)
+            if (mapManager != null)
             {
-                _keyFont = keyText.font;
-                _keyCleanMaterial = CreateCleanSdfMaterial(_keyFont);
-                if (_headerFont == null)
+                var paneList = mapManager.GetComponentInParent<InventoryPaneList>();
+                var titleTmp = paneList != null ? PaneListTitleTextField?.GetValue(paneList) as TextMeshPro : null;
+                if (titleTmp != null)
                 {
-                    _headerFont = keyText.font;
-                    _headerCleanMaterial = CreateCleanSdfMaterial(_headerFont);
+                    _headerColor = titleTmp.color.a > 0.1f ? titleTmp.color : BoneWhite;
+                    _headerFontSize = Mathf.RoundToInt(ComputeReferenceFontSize(titleTmp));
                     _boundNativeAssets = true;
                 }
-            }
-
-            if (_keyFont == null)
-            {
-                _keyFont = _headerFont;
-                _keyCleanMaterial = _headerCleanMaterial;
             }
 
             ApplyNativeAssetsToWidgets();
@@ -119,12 +97,11 @@ internal sealed class MapWarpOverlay
             return;
         }
 
-        _fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")
-                        ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        _nativeMenuFont = FindNativeMenuFont();
         _arcSprite = BuildRingSprite(96, 38f, 45f);
 
         _root = new GameObject("NativeMapTravel_Overlay");
-        Object.DontDestroyOnLoad(_root);
+        UnityEngine.Object.DontDestroyOnLoad(_root);
 
         var canvas = _root.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -197,7 +174,12 @@ internal sealed class MapWarpOverlay
             ? hoveredTarget.DisplayName
             : (string.IsNullOrEmpty(eligibility.Reason) ? "Cannot warp here" : eligibility.Reason);
         Color textColor = eligibility.Allowed ? _headerColor : BlockedColor;
-        SetLabelText(display, textColor);
+
+        if (_labelText != null)
+        {
+            _labelText.text = display;
+            _labelText.color = textColor;
+        }
     }
 
     public void Hide()
@@ -226,28 +208,15 @@ internal sealed class MapWarpOverlay
     {
         if (_root != null)
         {
-            Object.Destroy(_root);
+            UnityEngine.Object.Destroy(_root);
             _root = null;
         }
 
         _pinFleurGroup = null;
         _leftFleurAnimator = null;
         _rightFleurAnimator = null;
-        _fleurImages = System.Array.Empty<Image>();
+        _fleurImages = Array.Empty<Image>();
         _fleursCloned = false;
-
-        if (_keyCleanMaterial != null && _keyCleanMaterial != _headerCleanMaterial)
-        {
-            Object.Destroy(_keyCleanMaterial);
-        }
-
-        if (_headerCleanMaterial != null)
-        {
-            Object.Destroy(_headerCleanMaterial);
-        }
-
-        _headerCleanMaterial = null;
-        _keyCleanMaterial = null;
 
         DestroyGeneratedSprite(ref _arcSprite);
     }
@@ -274,7 +243,7 @@ internal sealed class MapWarpOverlay
                 }
             }
 
-            bool targetChanged = !string.Equals(_activeFleurTargetId, hoveredTarget.Id, System.StringComparison.Ordinal);
+            bool targetChanged = !string.Equals(_activeFleurTargetId, hoveredTarget.Id, StringComparison.Ordinal);
             if (!_fleursVisible || targetChanged)
             {
                 _activeFleurTargetId = hoveredTarget.Id;
@@ -391,6 +360,77 @@ internal sealed class MapWarpOverlay
         }
     }
 
+    private static Font? FindNativeMenuFont()
+    {
+        // Silksong's Canvas menus (Pause / Options / Main Menu) use UnityEngine.UI.Text with native TrueType fonts
+        // (Trajan / Perpetua), avoiding TMProOld CanvasRenderer SDF artifacts on Unity 6.
+        var ui = UIManager.instance;
+        if (ui != null)
+        {
+            Font? found = FindFontInRoot(ui.pauseMenuScreen != null ? ui.pauseMenuScreen.gameObject : null)
+                          ?? FindFontInRoot(ui.optionsMenuScreen != null ? ui.optionsMenuScreen.gameObject : null)
+                          ?? FindFontInRoot(ui.gameOptionsMenuScreen != null ? ui.gameOptionsMenuScreen.gameObject : null)
+                          ?? FindFontInRoot(ui.mainMenuScreen != null ? ui.mainMenuScreen.gameObject : null);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        var loadedFonts = Resources.FindObjectsOfTypeAll<Font>();
+        Font? fallbackSerif = null;
+        for (int i = 0; i < loadedFonts.Length; i++)
+        {
+            var f = loadedFonts[i];
+            if (f == null || string.IsNullOrEmpty(f.name))
+            {
+                continue;
+            }
+
+            if (f.name.IndexOf("Trajan", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return f;
+            }
+
+            if (fallbackSerif == null && f.name.IndexOf("Perpetua", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                fallbackSerif = f;
+            }
+        }
+
+        return fallbackSerif
+               ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")
+               ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+    }
+
+    private static Font? FindFontInRoot(GameObject? root)
+    {
+        if (root == null)
+        {
+            return null;
+        }
+
+        var texts = root.GetComponentsInChildren<Text>(includeInactive: true);
+        Font? firstValid = null;
+        for (int i = 0; i < texts.Length; i++)
+        {
+            var font = texts[i] != null ? texts[i].font : null;
+            if (font == null)
+            {
+                continue;
+            }
+
+            if (font.name.IndexOf("Trajan", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return font;
+            }
+
+            firstValid ??= font;
+        }
+
+        return firstValid;
+    }
+
     private static MenuSelectable? FindMenuSelectableWithFleurs()
     {
         var ui = UIManager.instance;
@@ -406,7 +446,7 @@ internal sealed class MapWarpOverlay
             }
         }
 
-        var all = Object.FindObjectsByType<MenuSelectable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        var all = UnityEngine.Object.FindObjectsByType<MenuSelectable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         for (int i = 0; i < all.Length; i++)
         {
             var candidate = all[i];
@@ -440,14 +480,14 @@ internal sealed class MapWarpOverlay
 
     private static Animator? CloneFleurCursor(Animator source, RectTransform parent, float xOffset, string name)
     {
-        var clone = Object.Instantiate(source.gameObject, parent, worldPositionStays: false);
+        var clone = UnityEngine.Object.Instantiate(source.gameObject, parent, worldPositionStays: false);
         clone.name = name;
         clone.SetActive(true);
 
         var le = clone.GetComponent<LayoutElement>();
         if (le != null)
         {
-            Object.Destroy(le);
+            UnityEngine.Object.Destroy(le);
         }
 
         var rt = clone.GetComponent<RectTransform>();
@@ -508,7 +548,17 @@ internal sealed class MapWarpOverlay
         _holdArcImage.enabled = showArc;
         _holdArcImage.fillAmount = Mathf.Clamp01(holdProgress);
 
-        SetSymbolText(glyph.NativeSymbol ?? string.Empty, glyph.SkinType);
+        if (_buttonSymbolText != null)
+        {
+            string sym = glyph.NativeSymbol ?? string.Empty;
+            bool hasSymbol = !string.IsNullOrEmpty(sym);
+            _buttonSymbolText.gameObject.SetActive(hasSymbol);
+            if (hasSymbol)
+            {
+                _buttonSymbolText.text = sym;
+                _buttonSymbolText.fontSize = glyph.SkinType == ButtonSkinType.WIDE ? 15 : 17;
+            }
+        }
     }
 
     private void BuildPinFleurContainer(Transform parent)
@@ -519,7 +569,7 @@ internal sealed class MapWarpOverlay
         _pinFleurGroup.anchorMin = new Vector2(0.5f, 0.5f);
         _pinFleurGroup.anchorMax = new Vector2(0.5f, 0.5f);
         _pinFleurGroup.pivot = new Vector2(0.5f, 0.5f);
-        _pinFleurGroup.sizeDelta = new Vector2(120f, 60f);
+        _pinFleurGroup.sizeDelta = new Vector2(160f, 60f);
         go.SetActive(false);
     }
 
@@ -578,200 +628,56 @@ internal sealed class MapWarpOverlay
         _holdArcImage.raycastTarget = false;
         _holdArcImage.enabled = false;
 
-        var symTmpGo = new GameObject("KeySymbolTMP", typeof(RectTransform), typeof(TextMeshProUGUI));
-        symTmpGo.transform.SetParent(promptGo.transform, false);
-        StretchFill(symTmpGo.GetComponent<RectTransform>(), 4f, 2f);
-        _buttonSymbolTmp = symTmpGo.GetComponent<TextMeshProUGUI>();
-        _buttonSymbolTmp.alignment = TextAlignmentOptions.Center;
-        _buttonSymbolTmp.color = BoneWhite;
-        _buttonSymbolTmp.fontSize = 16f;
-        _buttonSymbolTmp.fontStyle = FontStyles.Normal;
-        _buttonSymbolTmp.extraPadding = true;
-        _buttonSymbolTmp.richText = false;
-        _buttonSymbolTmp.enableAutoSizing = true;
-        _buttonSymbolTmp.fontSizeMin = 10f;
-        _buttonSymbolTmp.fontSizeMax = 17f;
-        _buttonSymbolTmp.raycastTarget = false;
+        var symGo = new GameObject("KeySymbol", typeof(RectTransform), typeof(Text));
+        symGo.transform.SetParent(promptGo.transform, false);
+        StretchFill(symGo.GetComponent<RectTransform>(), 4f, 2f);
+        _buttonSymbolText = symGo.GetComponent<Text>();
+        _buttonSymbolText.font = _nativeMenuFont;
+        _buttonSymbolText.fontSize = 15;
+        _buttonSymbolText.fontStyle = FontStyle.Normal;
+        _buttonSymbolText.alignment = TextAnchor.MiddleCenter;
+        _buttonSymbolText.color = BoneWhite;
+        _buttonSymbolText.supportRichText = false;
+        _buttonSymbolText.raycastTarget = false;
 
-        var symFbGo = new GameObject("KeySymbolFallback", typeof(RectTransform), typeof(Text));
-        symFbGo.transform.SetParent(promptGo.transform, false);
-        StretchFill(symFbGo.GetComponent<RectTransform>(), 4f, 2f);
-        _buttonSymbolFallback = symFbGo.GetComponent<Text>();
-        _buttonSymbolFallback.font = _fallbackFont;
-        _buttonSymbolFallback.fontSize = 14;
-        _buttonSymbolFallback.fontStyle = FontStyle.Bold;
-        _buttonSymbolFallback.alignment = TextAnchor.MiddleCenter;
-        _buttonSymbolFallback.color = BoneWhite;
-        _buttonSymbolFallback.raycastTarget = false;
+        var titleGo = new GameObject("DestinationTitle", typeof(RectTransform), typeof(Text), typeof(ContentSizeFitter));
+        titleGo.transform.SetParent(_bottomBarRoot.transform, false);
+        _labelText = titleGo.GetComponent<Text>();
+        _labelText.font = _nativeMenuFont;
+        _labelText.fontSize = _headerFontSize;
+        _labelText.fontStyle = FontStyle.Normal;
+        _labelText.alignment = TextAnchor.MiddleLeft;
+        _labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        _labelText.verticalOverflow = VerticalWrapMode.Overflow;
+        _labelText.supportRichText = false;
+        _labelText.color = _headerColor;
+        _labelText.raycastTarget = false;
 
-        var tmpGo = new GameObject("DestinationTitleTMP", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(ContentSizeFitter));
-        tmpGo.transform.SetParent(_bottomBarRoot.transform, false);
-        _labelTmp = tmpGo.GetComponent<TextMeshProUGUI>();
-        _labelTmp.alignment = TextAlignmentOptions.MidlineLeft;
-        _labelTmp.color = _headerColor;
-        _labelTmp.fontSize = _headerFontSize;
-        _labelTmp.fontStyle = FontStyles.Normal;
-        _labelTmp.extraPadding = true;
-        _labelTmp.richText = false;
-        _labelTmp.enableKerning = true;
-        _labelTmp.enableWordWrapping = false;
-        _labelTmp.raycastTarget = false;
-        var tmpFitter = tmpGo.GetComponent<ContentSizeFitter>();
-        tmpFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        tmpFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var shadow = titleGo.AddComponent<Shadow>();
+        shadow.effectColor = ShadowColor;
+        shadow.effectDistance = new Vector2(1.5f, -1.5f);
 
-        var fbGo = new GameObject("DestinationTitleFallback", typeof(RectTransform), typeof(Text), typeof(ContentSizeFitter));
-        fbGo.transform.SetParent(_bottomBarRoot.transform, false);
-        _labelFallback = fbGo.GetComponent<Text>();
-        _labelFallback.font = _fallbackFont;
-        _labelFallback.fontSize = Mathf.RoundToInt(_headerFontSize);
-        _labelFallback.alignment = TextAnchor.MiddleLeft;
-        _labelFallback.horizontalOverflow = HorizontalWrapMode.Overflow;
-        _labelFallback.verticalOverflow = VerticalWrapMode.Overflow;
-        _labelFallback.color = _headerColor;
-        _labelFallback.raycastTarget = false;
-        var fbShadow = fbGo.AddComponent<Shadow>();
-        fbShadow.effectColor = ShadowColor;
-        fbShadow.effectDistance = new Vector2(1.5f, -1.5f);
-        var fbFitter = fbGo.GetComponent<ContentSizeFitter>();
-        fbFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fbFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var titleFitter = titleGo.GetComponent<ContentSizeFitter>();
+        titleFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        titleFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
     }
 
     private void ApplyNativeAssetsToWidgets()
     {
-        bool useHeaderTmp = _headerFont != null;
-        if (_labelTmp != null)
+        if (_labelText != null)
         {
-            _labelTmp.gameObject.SetActive(useHeaderTmp);
-            if (useHeaderTmp)
+            if (_nativeMenuFont != null)
             {
-                _labelTmp.font = _headerFont;
-                if (_headerCleanMaterial != null)
-                {
-                    _labelTmp.fontSharedMaterial = _headerCleanMaterial;
-                }
-
-                _labelTmp.fontSize = _headerFontSize;
-                _labelTmp.fontStyle = FontStyles.Normal;
-                _labelTmp.characterSpacing = _headerCharacterSpacing;
-                _labelTmp.color = _headerColor;
-            }
-        }
-
-        if (_labelFallback != null)
-        {
-            _labelFallback.gameObject.SetActive(!useHeaderTmp);
-            _labelFallback.fontSize = Mathf.RoundToInt(_headerFontSize);
-        }
-
-        bool useKeyTmp = _keyFont != null;
-        if (_buttonSymbolTmp != null)
-        {
-            _buttonSymbolTmp.gameObject.SetActive(useKeyTmp);
-            if (useKeyTmp)
-            {
-                _buttonSymbolTmp.font = _keyFont;
-                if (_keyCleanMaterial != null)
-                {
-                    _buttonSymbolTmp.fontSharedMaterial = _keyCleanMaterial;
-                }
-            }
-        }
-
-        if (_buttonSymbolFallback != null)
-        {
-            _buttonSymbolFallback.gameObject.SetActive(!useKeyTmp);
-        }
-    }
-
-    private static Material? CreateCleanSdfMaterial(TMP_FontAsset? fontAsset)
-    {
-        if (fontAsset == null || fontAsset.material == null)
-        {
-            return null;
-        }
-
-        // Clone the font asset's base SDF material and strip world-space underlay/outline/face-texture
-        // presets that cause dark blotches inside dense glyph strokes on ScreenSpaceOverlay canvases.
-        var mat = new Material(fontAsset.material);
-        mat.DisableKeyword("OUTLINE_ON");
-        mat.DisableKeyword("UNDERLAY_ON");
-        mat.DisableKeyword("UNDERLAY_INNER");
-        mat.DisableKeyword(ShaderUtilities.Keyword_Bevel);
-        mat.DisableKeyword(ShaderUtilities.Keyword_Glow);
-
-        if (mat.HasProperty(ShaderUtilities.ID_FaceTex))
-        {
-            mat.SetTexture(ShaderUtilities.ID_FaceTex, null);
-        }
-
-        if (mat.HasProperty(ShaderUtilities.ID_FaceColor))
-        {
-            mat.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
-        }
-
-        if (mat.HasProperty(ShaderUtilities.ID_FaceDilate))
-        {
-            mat.SetFloat(ShaderUtilities.ID_FaceDilate, 0f);
-        }
-
-        if (mat.HasProperty(ShaderUtilities.ID_OutlineWidth))
-        {
-            mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0f);
-        }
-
-        if (mat.HasProperty(ShaderUtilities.ID_OutlineSoftness))
-        {
-            mat.SetFloat(ShaderUtilities.ID_OutlineSoftness, 0f);
-        }
-
-        return mat;
-    }
-
-    private void SetLabelText(string text, Color color)
-    {
-        if (_headerFont != null && _labelTmp != null)
-        {
-            _labelTmp.text = text;
-            _labelTmp.color = color;
-        }
-        else if (_labelFallback != null)
-        {
-            _labelFallback.text = text;
-            _labelFallback.color = color;
-        }
-    }
-
-    private void SetSymbolText(string symbol, ButtonSkinType skinType)
-    {
-        bool visible = !string.IsNullOrEmpty(symbol);
-        if (_keyFont != null && _buttonSymbolTmp != null)
-        {
-            _buttonSymbolTmp.gameObject.SetActive(visible);
-            if (visible)
-            {
-                _buttonSymbolTmp.text = symbol;
-                _buttonSymbolTmp.fontSizeMax = skinType == ButtonSkinType.WIDE ? 15f : 17f;
+                _labelText.font = _nativeMenuFont;
             }
 
-            if (_buttonSymbolFallback != null)
-            {
-                _buttonSymbolFallback.gameObject.SetActive(false);
-            }
+            _labelText.fontSize = _headerFontSize;
+            _labelText.color = _headerColor;
         }
-        else if (_buttonSymbolFallback != null)
-        {
-            _buttonSymbolFallback.gameObject.SetActive(visible);
-            if (visible)
-            {
-                _buttonSymbolFallback.text = symbol;
-            }
 
-            if (_buttonSymbolTmp != null)
-            {
-                _buttonSymbolTmp.gameObject.SetActive(false);
-            }
+        if (_buttonSymbolText != null && _nativeMenuFont != null)
+        {
+            _buttonSymbolText.font = _nativeMenuFont;
         }
     }
 
@@ -845,10 +751,10 @@ internal sealed class MapWarpOverlay
         {
             if (sprite.texture != null)
             {
-                Object.Destroy(sprite.texture);
+                UnityEngine.Object.Destroy(sprite.texture);
             }
 
-            Object.Destroy(sprite);
+            UnityEngine.Object.Destroy(sprite);
             sprite = null;
         }
     }

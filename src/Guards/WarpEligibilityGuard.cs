@@ -35,39 +35,10 @@ internal sealed class WarpEligibilityGuard
     private static readonly PropertyInfo? BossSequenceActiveProp = AccessTools.Property(typeof(BossSequenceController), "IsInSequence");
 
     private readonly ModConfig _config;
-    private bool _wasControlLockedBeforeInventory;
 
     public WarpEligibilityGuard(ModConfig config)
     {
         _config = config;
-    }
-
-    public void CapturePreInventoryHeroState()
-    {
-        var hc = HeroController.instance;
-        var pd = PlayerData.instance;
-        if (hc == null || pd == null)
-        {
-            _wasControlLockedBeforeInventory = false;
-            return;
-        }
-
-        // Seated on a bench naturally relinquishes control; do not treat that as a cutscene lock.
-        if (pd.atBench)
-        {
-            _wasControlLockedBeforeInventory = false;
-            return;
-        }
-
-        _wasControlLockedBeforeInventory =
-            hc.controlReqlinquished ||
-            !hc.acceptingInput ||
-            hc.IsBlocked(HeroLockStates.ControlLocked);
-    }
-
-    public void ClearPreInventoryHeroState()
-    {
-        _wasControlLockedBeforeInventory = false;
     }
 
     public EligibilityResult Evaluate(GameMap? gameMap)
@@ -241,12 +212,6 @@ internal sealed class WarpEligibilityGuard
         if (pd.disablePause && !pd.isInventoryOpen)
         {
             reason = "Cannot warp during this sequence";
-            return true;
-        }
-
-        if (_wasControlLockedBeforeInventory && !pd.atBench)
-        {
-            reason = "Cannot warp right now";
             return true;
         }
 

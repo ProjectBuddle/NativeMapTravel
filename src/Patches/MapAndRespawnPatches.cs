@@ -93,13 +93,8 @@ internal static class MapAndRespawnPatches
     [HarmonyPatch(typeof(GameManager), nameof(GameManager.SetIsInventoryOpen))]
     private static void GameManager_SetIsInventoryOpen_Prefix(bool value)
     {
-        if (value)
+        if (!value)
         {
-            NativeMapTravelPlugin.EligibilityGuard?.CapturePreInventoryHeroState();
-        }
-        else
-        {
-            NativeMapTravelPlugin.EligibilityGuard?.ClearPreInventoryHeroState();
             NativeMapTravelPlugin.MapController?.ResetAndHideOverlay();
         }
     }
