@@ -615,7 +615,6 @@ internal sealed class MapWarpOverlay
         _labelTmp.richText = false;
         _labelTmp.enableKerning = true;
         _labelTmp.enableWordWrapping = false;
-        _labelTmp.overflowMode = TextOverflowModes.Overflow;
         _labelTmp.raycastTarget = false;
         var tmpFitter = tmpGo.GetComponent<ContentSizeFitter>();
         tmpFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
