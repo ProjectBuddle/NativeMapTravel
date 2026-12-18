@@ -3,133 +3,133 @@
     {
       "sceneName": "Bellway_01",
       "kind": "Bellway",
-      "displayName": "Bellway - Bone Bottom",
+      "displayName": "Bone Bottom Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedFastTravel"
     },
     {
       "sceneName": "Bellway_02",
       "kind": "Bellway",
-      "displayName": "Bellway - Deep Docks",
+      "displayName": "Deep Docks Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedDocksStation"
     },
     {
       "sceneName": "Bellway_03",
       "kind": "Bellway",
-      "displayName": "Bellway - Far Fields",
+      "displayName": "Far Fields Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedBoneforestEastStation"
     },
     {
       "sceneName": "Bellway_04",
       "kind": "Bellway",
-      "displayName": "Bellway - Greymoor",
+      "displayName": "Greymoor Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedGreymoorStation"
     },
     {
       "sceneName": "Belltown_basement",
       "kind": "Bellway",
-      "displayName": "Bellway - Bellhart",
+      "displayName": "Bellhart Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedBelltownStation"
     },
     {
       "sceneName": "Bellway_08",
       "kind": "Bellway",
-      "displayName": "Bellway - Blasted Steps",
+      "displayName": "Blasted Steps Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedCoralTowerStation"
     },
     {
       "sceneName": "Bellway_City",
       "kind": "Bellway",
-      "displayName": "Bellway - Grand Bellway",
+      "displayName": "Grand Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedCityStation"
     },
     {
       "sceneName": "Slab_06",
       "kind": "Bellway",
-      "displayName": "Bellway - The Slab",
+      "displayName": "The Slab Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedPeakStation"
     },
     {
       "sceneName": "Shellwood_19",
       "kind": "Bellway",
-      "displayName": "Bellway - Shellwood",
+      "displayName": "Shellwood Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedShellwoodStation"
     },
     {
       "sceneName": "Bone_05",
       "kind": "Bellway",
-      "displayName": "Bellway - The Marrow",
+      "displayName": "The Marrow Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedFastTravel"
     },
     {
       "sceneName": "Bellway_Shadow",
       "kind": "Bellway",
-      "displayName": "Bellway - Bilewater",
+      "displayName": "Bilewater Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedShadowStation"
     },
     {
       "sceneName": "Bellway_Aqueduct",
       "kind": "Bellway",
-      "displayName": "Bellway - Putrified Ducts",
+      "displayName": "Putrified Ducts Bellway",
       "entryGateName": "door_fastTravelExit",
       "unlockPlayerDataBool": "UnlockedAqueductStation"
     },
     {
       "sceneName": "Tube_Hub",
       "kind": "Ventrica",
-      "displayName": "Ventrica - Terminus",
+      "displayName": "Terminus Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": ""
     },
     {
       "sceneName": "Song_01b",
       "kind": "Ventrica",
-      "displayName": "Ventrica - Choral Chambers",
+      "displayName": "Choral Chambers Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": "UnlockedSongTube"
     },
     {
       "sceneName": "Under_22",
       "kind": "Ventrica",
-      "displayName": "Ventrica - Underworks",
+      "displayName": "Underworks Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": "UnlockedUnderTube"
     },
     {
       "sceneName": "Bellway_City",
       "kind": "Ventrica",
-      "displayName": "Ventrica - Grand Bellway",
+      "displayName": "Grand Bellway Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": "UnlockedCityBellwayTube"
     },
     {
       "sceneName": "Hang_06b",
       "kind": "Ventrica",
-      "displayName": "Ventrica - High Halls",
+      "displayName": "High Halls Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": "UnlockedHangTube"
     },
     {
       "sceneName": "Song_Enclave_Tube",
       "kind": "Ventrica",
-      "displayName": "Ventrica - Songclave",
+      "displayName": "Songclave Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": "UnlockedEnclaveTube"
     },
     {
       "sceneName": "Arborium_Tube",
       "kind": "Ventrica",
-      "displayName": "Ventrica - Memorium",
+      "displayName": "Memorium Ventrica",
       "entryGateName": "door_tubeEnter",
       "unlockPlayerDataBool": "UnlockedArboriumTube"
     },

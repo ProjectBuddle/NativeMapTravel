@@ -14,8 +14,8 @@ internal sealed class MapWarpOverlay
 {
     private const float ReferenceWidth = 1920f;
     private const float ReferenceHeight = 1080f;
-    private const float PinFleurHalfGap = 36f;
-    private const float PinFleurScale = 0.68f;
+    private const float PinFleurHalfGap = 52f;
+    private const float PinFleurScale = 0.70f;
     private const float FleurHideDuration = 0.25f;
 
     private static readonly int ShowTriggerHash = Animator.StringToHash("show");
@@ -55,14 +55,13 @@ internal sealed class MapWarpOverlay
     private Text? _labelFallback;
 
     private TMP_FontAsset? _headerFont;
-    private Material? _headerMaterial;
+    private Material? _headerCleanMaterial;
     private Color _headerColor = BoneWhite;
-    private FontStyles _headerFontStyle = FontStyles.Normal;
     private float _headerCharacterSpacing;
     private float _headerFontSize = 44f;
 
     private TMP_FontAsset? _keyFont;
-    private Material? _keyMaterial;
+    private Material? _keyCleanMaterial;
 
     private Sprite? _arcSprite;
     private Font? _fallbackFont;
@@ -78,9 +77,8 @@ internal sealed class MapWarpOverlay
             if (titleTmp != null && titleTmp.font != null)
             {
                 _headerFont = titleTmp.font;
-                _headerMaterial = titleTmp.fontSharedMaterial;
+                _headerCleanMaterial = CreateCleanSdfMaterial(_headerFont);
                 _headerColor = titleTmp.color.a > 0.1f ? titleTmp.color : BoneWhite;
-                _headerFontStyle = titleTmp.fontStyle;
                 _headerCharacterSpacing = titleTmp.characterSpacing;
                 _headerFontSize = ComputeReferenceFontSize(titleTmp);
                 _boundNativeAssets = true;
@@ -90,11 +88,11 @@ internal sealed class MapWarpOverlay
             if (keyText != null && keyText.font != null)
             {
                 _keyFont = keyText.font;
-                _keyMaterial = keyText.fontSharedMaterial;
+                _keyCleanMaterial = CreateCleanSdfMaterial(_keyFont);
                 if (_headerFont == null)
                 {
                     _headerFont = keyText.font;
-                    _headerMaterial = keyText.fontSharedMaterial;
+                    _headerCleanMaterial = CreateCleanSdfMaterial(_headerFont);
                     _boundNativeAssets = true;
                 }
             }
@@ -102,7 +100,7 @@ internal sealed class MapWarpOverlay
             if (_keyFont == null)
             {
                 _keyFont = _headerFont;
-                _keyMaterial = _headerMaterial;
+                _keyCleanMaterial = _headerCleanMaterial;
             }
 
             ApplyNativeAssetsToWidgets();
@@ -237,6 +235,19 @@ internal sealed class MapWarpOverlay
         _rightFleurAnimator = null;
         _fleurImages = System.Array.Empty<Image>();
         _fleursCloned = false;
+
+        if (_keyCleanMaterial != null && _keyCleanMaterial != _headerCleanMaterial)
+        {
+            Object.Destroy(_keyCleanMaterial);
+        }
+
+        if (_headerCleanMaterial != null)
+        {
+            Object.Destroy(_headerCleanMaterial);
+        }
+
+        _headerCleanMaterial = null;
+        _keyCleanMaterial = null;
 
         DestroyGeneratedSprite(ref _arcSprite);
     }
@@ -574,6 +585,9 @@ internal sealed class MapWarpOverlay
         _buttonSymbolTmp.alignment = TextAlignmentOptions.Center;
         _buttonSymbolTmp.color = BoneWhite;
         _buttonSymbolTmp.fontSize = 16f;
+        _buttonSymbolTmp.fontStyle = FontStyles.Normal;
+        _buttonSymbolTmp.extraPadding = true;
+        _buttonSymbolTmp.richText = false;
         _buttonSymbolTmp.enableAutoSizing = true;
         _buttonSymbolTmp.fontSizeMin = 10f;
         _buttonSymbolTmp.fontSizeMax = 17f;
@@ -596,7 +610,12 @@ internal sealed class MapWarpOverlay
         _labelTmp.alignment = TextAlignmentOptions.MidlineLeft;
         _labelTmp.color = _headerColor;
         _labelTmp.fontSize = _headerFontSize;
+        _labelTmp.fontStyle = FontStyles.Normal;
+        _labelTmp.extraPadding = true;
+        _labelTmp.richText = false;
+        _labelTmp.enableKerning = true;
         _labelTmp.enableWordWrapping = false;
+        _labelTmp.overflowMode = TextOverflowModes.Overflow;
         _labelTmp.raycastTarget = false;
         var tmpFitter = tmpGo.GetComponent<ContentSizeFitter>();
         tmpFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -629,13 +648,13 @@ internal sealed class MapWarpOverlay
             if (useHeaderTmp)
             {
                 _labelTmp.font = _headerFont;
-                if (_headerMaterial != null)
+                if (_headerCleanMaterial != null)
                 {
-                    _labelTmp.fontSharedMaterial = _headerMaterial;
+                    _labelTmp.fontSharedMaterial = _headerCleanMaterial;
                 }
 
                 _labelTmp.fontSize = _headerFontSize;
-                _labelTmp.fontStyle = _headerFontStyle;
+                _labelTmp.fontStyle = FontStyles.Normal;
                 _labelTmp.characterSpacing = _headerCharacterSpacing;
                 _labelTmp.color = _headerColor;
             }
@@ -654,9 +673,9 @@ internal sealed class MapWarpOverlay
             if (useKeyTmp)
             {
                 _buttonSymbolTmp.font = _keyFont;
-                if (_keyMaterial != null)
+                if (_keyCleanMaterial != null)
                 {
-                    _buttonSymbolTmp.fontSharedMaterial = _keyMaterial;
+                    _buttonSymbolTmp.fontSharedMaterial = _keyCleanMaterial;
                 }
             }
         }
@@ -665,6 +684,50 @@ internal sealed class MapWarpOverlay
         {
             _buttonSymbolFallback.gameObject.SetActive(!useKeyTmp);
         }
+    }
+
+    private static Material? CreateCleanSdfMaterial(TMP_FontAsset? fontAsset)
+    {
+        if (fontAsset == null || fontAsset.material == null)
+        {
+            return null;
+        }
+
+        // Clone the font asset's base SDF material and strip world-space underlay/outline/face-texture
+        // presets that cause dark blotches inside dense glyph strokes on ScreenSpaceOverlay canvases.
+        var mat = new Material(fontAsset.material);
+        mat.DisableKeyword("OUTLINE_ON");
+        mat.DisableKeyword("UNDERLAY_ON");
+        mat.DisableKeyword("UNDERLAY_INNER");
+        mat.DisableKeyword(ShaderUtilities.Keyword_Bevel);
+        mat.DisableKeyword(ShaderUtilities.Keyword_Glow);
+
+        if (mat.HasProperty(ShaderUtilities.ID_FaceTex))
+        {
+            mat.SetTexture(ShaderUtilities.ID_FaceTex, null);
+        }
+
+        if (mat.HasProperty(ShaderUtilities.ID_FaceColor))
+        {
+            mat.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+        }
+
+        if (mat.HasProperty(ShaderUtilities.ID_FaceDilate))
+        {
+            mat.SetFloat(ShaderUtilities.ID_FaceDilate, 0f);
+        }
+
+        if (mat.HasProperty(ShaderUtilities.ID_OutlineWidth))
+        {
+            mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0f);
+        }
+
+        if (mat.HasProperty(ShaderUtilities.ID_OutlineSoftness))
+        {
+            mat.SetFloat(ShaderUtilities.ID_OutlineSoftness, 0f);
+        }
+
+        return mat;
     }
 
     private void SetLabelText(string text, Color color)

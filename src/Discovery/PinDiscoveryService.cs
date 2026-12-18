@@ -591,19 +591,19 @@ internal sealed class PinDiscoveryService
 
     private static string FormatDefaultDisplayName(WarpTargetKind kind, string areaName, string sceneName, int benchIndex)
     {
-        string prefix = kind switch
+        string suffix = kind switch
         {
-            WarpTargetKind.Bellway => "Bellway Station",
-            WarpTargetKind.Ventrica => "Ventrica Stop",
-            _ => benchIndex > 0 ? $"Bench ({benchIndex + 1})" : "Bench"
+            WarpTargetKind.Bellway => "Bellway",
+            WarpTargetKind.Ventrica => "Ventrica",
+            _ => "Bench"
         };
 
         if (!string.IsNullOrWhiteSpace(areaName))
         {
-            return kind == WarpTargetKind.Bench ? $"{areaName} {prefix}" : $"{prefix} - {areaName}";
+            return $"{areaName} {suffix}";
         }
 
-        return $"{prefix} ({sceneName})";
+        return $"{HumanizeIdentifier(sceneName)} {suffix}";
     }
 
     private static string CleanLocalizationString(string value)
