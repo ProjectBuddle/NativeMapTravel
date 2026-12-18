@@ -117,6 +117,7 @@ internal sealed class WarpExecutor
 
         if (gm.gameMap != null)
         {
+            gm.gameMap.SetIsZoomed(false);
             gm.gameMap.StopPan();
         }
     }

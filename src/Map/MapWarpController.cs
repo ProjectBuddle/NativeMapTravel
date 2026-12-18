@@ -68,13 +68,15 @@ internal sealed class MapWarpController
             return;
         }
 
+        var pd = PlayerData.instance;
+        bool inventoryOpen = pd != null && pd.isInventoryOpen;
         bool isZoomed = GetBoolField(GameMapIsZoomedField, gameMap);
         bool canPan = GetBoolField(GameMapCanPanField, gameMap);
         bool isMarkerZoom = GetBoolField(GameMapIsMarkerZoomField, gameMap);
         var mapManager = GameMapManagerField?.GetValue(gameMap) as InventoryMapManager;
         bool inMarkerPlacement = IsMarkerPlacementActive(mapManager);
 
-        bool activeOnMap = isZoomed && !isMarkerZoom && !inMarkerPlacement && gameMap.gameObject.activeInHierarchy;
+        bool activeOnMap = inventoryOpen && isZoomed && !isMarkerZoom && !inMarkerPlacement && gameMap.gameObject.activeInHierarchy;
         if (!activeOnMap)
         {
             if (_wasZoomedActive)
@@ -177,13 +179,12 @@ internal sealed class MapWarpController
 
         var glyph = _input.ResolvePromptGlyph(inputHandler);
         _overlay.UpdateView(
-            showReticle: !_input.IsUsingMouseCursor,
-            reticleScreenPos: reticleScreenPos,
             hoveredTarget: _hoveredTarget,
             pinScreenPos: pinScreenPos,
             eligibility: _lastEligibility,
             glyph: glyph,
-            holdProgress: progress);
+            holdProgress: progress,
+            unscaledDeltaTime: dt);
     }
 
     public bool ShouldSuppressVanillaSubmit()

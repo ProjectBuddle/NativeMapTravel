@@ -115,6 +115,11 @@ internal static class MapAndRespawnPatches
             return;
         }
 
+        if (PlayerData.instance == null || !PlayerData.instance.isInventoryOpen)
+        {
+            NativeMapTravelPlugin.MapController?.ResetAndHideOverlay();
+        }
+
         NativeMapTravelPlugin.VisitedBenches?.EnsureLoadedForCurrentProfile();
         NativeMapTravelPlugin.VisitedBenches?.SyncFromPlayerData();
         NativeMapTravelPlugin.WarpExecutor?.OnSceneReadyAfterWarp();

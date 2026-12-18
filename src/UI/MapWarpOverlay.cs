@@ -14,12 +14,17 @@ internal sealed class MapWarpOverlay
 {
     private const float ReferenceWidth = 1920f;
     private const float ReferenceHeight = 1080f;
+    private const float PinFleurHalfGap = 36f;
+    private const float PinFleurScale = 0.68f;
+    private const float FleurHideDuration = 0.25f;
+
+    private static readonly int ShowTriggerHash = Animator.StringToHash("show");
+    private static readonly int HideTriggerHash = Animator.StringToHash("hide");
 
     private static readonly FieldInfo? PaneListTitleTextField = AccessTools.Field(typeof(InventoryPaneList), "currentPaneText");
     private static readonly FieldInfo? MapManagerKeyTextField = AccessTools.Field(typeof(InventoryMapManager), "keyText");
 
     private static readonly Color BoneWhite = new(0.95f, 0.92f, 0.86f, 0.98f);
-    private static readonly Color IdleReticleColor = new(0.95f, 0.92f, 0.86f, 0.28f);
     private static readonly Color HoldArcColor = new(0.98f, 0.95f, 0.89f, 0.98f);
     private static readonly Color BlockedColor = new(0.84f, 0.36f, 0.38f, 0.92f);
     private static readonly Color ShadowColor = new(0.04f, 0.03f, 0.05f, 0.82f);
@@ -27,9 +32,15 @@ internal sealed class MapWarpOverlay
     private GameObject? _root;
     private RectTransform? _canvasRect;
 
-    // Subtle idle center indicator shown only when panning empty map space (never over hovered pins).
-    private RectTransform? _idleReticleRect;
-    private Image? _idleReticleImage;
+    // Cloned native MenuSelectable left/right cursor fleurs flanking the hovered map pin.
+    private RectTransform? _pinFleurGroup;
+    private Animator? _leftFleurAnimator;
+    private Animator? _rightFleurAnimator;
+    private Image[] _fleurImages = System.Array.Empty<Image>();
+    private string? _activeFleurTargetId;
+    private bool _fleursVisible;
+    private float _fleurHideTimer;
+    private Vector2 _lastFleurScreenPos;
 
     // Bottom-edge horizontal row below the map: [Native Button Prompt + Radial Hold Ring] [Destination Name]
     private GameObject? _bottomBarRoot;
@@ -53,56 +64,54 @@ internal sealed class MapWarpOverlay
     private TMP_FontAsset? _keyFont;
     private Material? _keyMaterial;
 
-    private Sprite? _ringSprite;
     private Sprite? _arcSprite;
     private Font? _fallbackFont;
     private bool _boundNativeAssets;
+    private bool _fleursCloned;
 
     public void BindNativeAssets(InventoryMapManager? mapManager)
     {
-        if (_boundNativeAssets && _headerFont != null)
+        if (mapManager != null && (!_boundNativeAssets || _headerFont == null))
         {
-            return;
-        }
-
-        if (mapManager == null)
-        {
-            return;
-        }
-
-        var paneList = mapManager.GetComponentInParent<InventoryPaneList>();
-        var titleTmp = paneList != null ? PaneListTitleTextField?.GetValue(paneList) as TextMeshPro : null;
-        if (titleTmp != null && titleTmp.font != null)
-        {
-            _headerFont = titleTmp.font;
-            _headerMaterial = titleTmp.fontSharedMaterial;
-            _headerColor = titleTmp.color.a > 0.1f ? titleTmp.color : BoneWhite;
-            _headerFontStyle = titleTmp.fontStyle;
-            _headerCharacterSpacing = titleTmp.characterSpacing;
-            _headerFontSize = ComputeReferenceFontSize(titleTmp);
-            _boundNativeAssets = true;
-        }
-
-        var keyText = MapManagerKeyTextField?.GetValue(mapManager) as TMP_Text;
-        if (keyText != null && keyText.font != null)
-        {
-            _keyFont = keyText.font;
-            _keyMaterial = keyText.fontSharedMaterial;
-            if (_headerFont == null)
+            var paneList = mapManager.GetComponentInParent<InventoryPaneList>();
+            var titleTmp = paneList != null ? PaneListTitleTextField?.GetValue(paneList) as TextMeshPro : null;
+            if (titleTmp != null && titleTmp.font != null)
             {
-                _headerFont = keyText.font;
-                _headerMaterial = keyText.fontSharedMaterial;
+                _headerFont = titleTmp.font;
+                _headerMaterial = titleTmp.fontSharedMaterial;
+                _headerColor = titleTmp.color.a > 0.1f ? titleTmp.color : BoneWhite;
+                _headerFontStyle = titleTmp.fontStyle;
+                _headerCharacterSpacing = titleTmp.characterSpacing;
+                _headerFontSize = ComputeReferenceFontSize(titleTmp);
                 _boundNativeAssets = true;
             }
+
+            var keyText = MapManagerKeyTextField?.GetValue(mapManager) as TMP_Text;
+            if (keyText != null && keyText.font != null)
+            {
+                _keyFont = keyText.font;
+                _keyMaterial = keyText.fontSharedMaterial;
+                if (_headerFont == null)
+                {
+                    _headerFont = keyText.font;
+                    _headerMaterial = keyText.fontSharedMaterial;
+                    _boundNativeAssets = true;
+                }
+            }
+
+            if (_keyFont == null)
+            {
+                _keyFont = _headerFont;
+                _keyMaterial = _headerMaterial;
+            }
+
+            ApplyNativeAssetsToWidgets();
         }
 
-        if (_keyFont == null)
+        if (!_fleursCloned && _root != null)
         {
-            _keyFont = _headerFont;
-            _keyMaterial = _headerMaterial;
+            TryCloneNativeMenuFleurs();
         }
-
-        ApplyNativeAssetsToWidgets();
     }
 
     public void EnsureCreated()
@@ -114,7 +123,6 @@ internal sealed class MapWarpOverlay
 
         _fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")
                         ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
-        _ringSprite = BuildRingSprite(64, 24f, 29f);
         _arcSprite = BuildRingSprite(96, 38f, 45f);
 
         _root = new GameObject("NativeMapTravel_Overlay");
@@ -131,21 +139,21 @@ internal sealed class MapWarpOverlay
 
         _canvasRect = _root.GetComponent<RectTransform>();
 
-        BuildIdleReticle(_root.transform);
+        BuildPinFleurContainer(_root.transform);
         BuildBottomEdgeBar(_root.transform);
 
+        TryCloneNativeMenuFleurs();
         ApplyNativeAssetsToWidgets();
         Hide();
     }
 
     public void UpdateView(
-        bool showReticle,
-        Vector2 reticleScreenPos,
         WarpTarget? hoveredTarget,
         Vector2 pinScreenPos,
         EligibilityResult eligibility,
         PromptGlyphInfo glyph,
-        float holdProgress)
+        float holdProgress,
+        float unscaledDeltaTime)
     {
         EnsureCreated();
         if (_root == null || _canvasRect == null)
@@ -153,23 +161,19 @@ internal sealed class MapWarpOverlay
             return;
         }
 
-        if (!_root.activeSelf)
+        if (!_fleursCloned)
         {
-            _root.SetActive(true);
+            TryCloneNativeMenuFleurs();
         }
 
         bool hasTarget = hoveredTarget != null;
 
-        // Never draw any icon on top of a hovered bench pin.
-        if (_idleReticleRect != null && _idleReticleImage != null)
+        if (!_root.activeSelf && (hasTarget || _fleurHideTimer > 0f))
         {
-            bool showIdle = showReticle && !hasTarget;
-            _idleReticleRect.gameObject.SetActive(showIdle);
-            if (showIdle)
-            {
-                _idleReticleRect.anchoredPosition = ScreenToCanvasPos(reticleScreenPos);
-            }
+            _root.SetActive(true);
         }
+
+        UpdatePinFleurs(hoveredTarget, pinScreenPos, eligibility, unscaledDeltaTime);
 
         if (_bottomBarRoot == null)
         {
@@ -179,6 +183,11 @@ internal sealed class MapWarpOverlay
         if (!hasTarget || hoveredTarget == null)
         {
             _bottomBarRoot.SetActive(false);
+            if (_fleurHideTimer <= 0f && _root.activeSelf)
+            {
+                _root.SetActive(false);
+            }
+
             return;
         }
 
@@ -195,6 +204,20 @@ internal sealed class MapWarpOverlay
 
     public void Hide()
     {
+        _activeFleurTargetId = null;
+        _fleursVisible = false;
+        _fleurHideTimer = 0f;
+
+        if (_pinFleurGroup != null && _pinFleurGroup.gameObject.activeSelf)
+        {
+            _pinFleurGroup.gameObject.SetActive(false);
+        }
+
+        if (_bottomBarRoot != null && _bottomBarRoot.activeSelf)
+        {
+            _bottomBarRoot.SetActive(false);
+        }
+
         if (_root != null && _root.activeSelf)
         {
             _root.SetActive(false);
@@ -209,8 +232,233 @@ internal sealed class MapWarpOverlay
             _root = null;
         }
 
-        DestroyGeneratedSprite(ref _ringSprite);
+        _pinFleurGroup = null;
+        _leftFleurAnimator = null;
+        _rightFleurAnimator = null;
+        _fleurImages = System.Array.Empty<Image>();
+        _fleursCloned = false;
+
         DestroyGeneratedSprite(ref _arcSprite);
+    }
+
+    private void UpdatePinFleurs(WarpTarget? hoveredTarget, Vector2 pinScreenPos, EligibilityResult eligibility, float dt)
+    {
+        if (_pinFleurGroup == null || _leftFleurAnimator == null || _rightFleurAnimator == null)
+        {
+            return;
+        }
+
+        if (hoveredTarget != null)
+        {
+            _lastFleurScreenPos = pinScreenPos;
+            _fleurHideTimer = 0f;
+            _pinFleurGroup.anchoredPosition = ScreenToCanvasPos(pinScreenPos);
+
+            Color tint = eligibility.Allowed ? Color.white : BlockedColor;
+            for (int i = 0; i < _fleurImages.Length; i++)
+            {
+                if (_fleurImages[i] != null)
+                {
+                    _fleurImages[i].color = tint;
+                }
+            }
+
+            bool targetChanged = !string.Equals(_activeFleurTargetId, hoveredTarget.Id, System.StringComparison.Ordinal);
+            if (!_fleursVisible || targetChanged)
+            {
+                _activeFleurTargetId = hoveredTarget.Id;
+                _fleursVisible = true;
+
+                if (!_pinFleurGroup.gameObject.activeSelf)
+                {
+                    _pinFleurGroup.gameObject.SetActive(true);
+                }
+
+                TriggerFleursShow();
+                PlayNativeSelectSound();
+            }
+        }
+        else if (_fleursVisible)
+        {
+            _fleursVisible = false;
+            _activeFleurTargetId = null;
+            _fleurHideTimer = FleurHideDuration;
+            TriggerFleursHide();
+        }
+        else if (_fleurHideTimer > 0f)
+        {
+            _pinFleurGroup.anchoredPosition = ScreenToCanvasPos(_lastFleurScreenPos);
+            _fleurHideTimer -= dt;
+            if (_fleurHideTimer <= 0f)
+            {
+                _fleurHideTimer = 0f;
+                _pinFleurGroup.gameObject.SetActive(false);
+            }
+        }
+        else if (_pinFleurGroup.gameObject.activeSelf)
+        {
+            _pinFleurGroup.gameObject.SetActive(false);
+        }
+    }
+
+    private void TriggerFleursShow()
+    {
+        if (_leftFleurAnimator != null)
+        {
+            _leftFleurAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            _leftFleurAnimator.Rebind();
+            _leftFleurAnimator.ResetTrigger(HideTriggerHash);
+            _leftFleurAnimator.SetTrigger(ShowTriggerHash);
+        }
+
+        if (_rightFleurAnimator != null)
+        {
+            _rightFleurAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            _rightFleurAnimator.Rebind();
+            _rightFleurAnimator.ResetTrigger(HideTriggerHash);
+            _rightFleurAnimator.SetTrigger(ShowTriggerHash);
+        }
+    }
+
+    private void TriggerFleursHide()
+    {
+        if (_leftFleurAnimator != null)
+        {
+            _leftFleurAnimator.ResetTrigger(ShowTriggerHash);
+            _leftFleurAnimator.SetTrigger(HideTriggerHash);
+        }
+
+        if (_rightFleurAnimator != null)
+        {
+            _rightFleurAnimator.ResetTrigger(ShowTriggerHash);
+            _rightFleurAnimator.SetTrigger(HideTriggerHash);
+        }
+    }
+
+    private static void PlayNativeSelectSound()
+    {
+        try
+        {
+            var ui = UIManager.instance;
+            if (ui != null && ui.uiAudioPlayer != null)
+            {
+                ui.uiAudioPlayer.PlaySelect();
+            }
+        }
+        catch
+        {
+            // Audio player may not be ready in early scenes.
+        }
+    }
+
+    private void TryCloneNativeMenuFleurs()
+    {
+        if (_fleursCloned || _pinFleurGroup == null)
+        {
+            return;
+        }
+
+        var template = FindMenuSelectableWithFleurs();
+        if (template == null || template.leftCursor == null || template.rightCursor == null)
+        {
+            return;
+        }
+
+        _leftFleurAnimator = CloneFleurCursor(template.leftCursor, _pinFleurGroup, -PinFleurHalfGap, "LeftFleur");
+        _rightFleurAnimator = CloneFleurCursor(template.rightCursor, _pinFleurGroup, PinFleurHalfGap, "RightFleur");
+
+        if (_leftFleurAnimator != null && _rightFleurAnimator != null)
+        {
+            _fleurImages = _pinFleurGroup.GetComponentsInChildren<Image>(includeInactive: true);
+            for (int i = 0; i < _fleurImages.Length; i++)
+            {
+                _fleurImages[i].raycastTarget = false;
+            }
+
+            _fleursCloned = true;
+            _pinFleurGroup.gameObject.SetActive(false);
+        }
+    }
+
+    private static MenuSelectable? FindMenuSelectableWithFleurs()
+    {
+        var ui = UIManager.instance;
+        if (ui != null)
+        {
+            MenuSelectable? found = FindInRoot(ui.pauseMenuScreen != null ? ui.pauseMenuScreen.gameObject : null)
+                                    ?? FindInRoot(ui.optionsMenuScreen != null ? ui.optionsMenuScreen.gameObject : null)
+                                    ?? FindInRoot(ui.gameOptionsMenuScreen != null ? ui.gameOptionsMenuScreen.gameObject : null)
+                                    ?? FindInRoot(ui.mainMenuScreen != null ? ui.mainMenuScreen.gameObject : null);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        var all = Object.FindObjectsByType<MenuSelectable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+        {
+            var candidate = all[i];
+            if (candidate != null && candidate.leftCursor != null && candidate.rightCursor != null)
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static MenuSelectable? FindInRoot(GameObject? root)
+    {
+        if (root == null)
+        {
+            return null;
+        }
+
+        var items = root.GetComponentsInChildren<MenuSelectable>(includeInactive: true);
+        for (int i = 0; i < items.Length; i++)
+        {
+            if (items[i] != null && items[i].leftCursor != null && items[i].rightCursor != null)
+            {
+                return items[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static Animator? CloneFleurCursor(Animator source, RectTransform parent, float xOffset, string name)
+    {
+        var clone = Object.Instantiate(source.gameObject, parent, worldPositionStays: false);
+        clone.name = name;
+        clone.SetActive(true);
+
+        var le = clone.GetComponent<LayoutElement>();
+        if (le != null)
+        {
+            Object.Destroy(le);
+        }
+
+        var rt = clone.GetComponent<RectTransform>();
+        if (rt != null)
+        {
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(xOffset, 0f);
+            Vector3 srcScale = source.transform.localScale;
+            rt.localScale = new Vector3(srcScale.x * PinFleurScale, srcScale.y * PinFleurScale, 1f);
+            rt.localRotation = source.transform.localRotation;
+        }
+
+        var anim = clone.GetComponent<Animator>();
+        if (anim != null)
+        {
+            anim.updateMode = AnimatorUpdateMode.UnscaledTime;
+            anim.enabled = true;
+        }
+
+        return anim;
     }
 
     private void UpdateNativeButtonPrompt(bool show, PromptGlyphInfo glyph, float holdProgress)
@@ -252,19 +500,16 @@ internal sealed class MapWarpOverlay
         SetSymbolText(glyph.NativeSymbol ?? string.Empty, glyph.SkinType);
     }
 
-    private void BuildIdleReticle(Transform parent)
+    private void BuildPinFleurContainer(Transform parent)
     {
-        var go = new GameObject("IdleCenterReticle", typeof(RectTransform), typeof(Image));
+        var go = new GameObject("PinHoverFleurs", typeof(RectTransform));
         go.transform.SetParent(parent, false);
-        _idleReticleRect = go.GetComponent<RectTransform>();
-        _idleReticleRect.anchorMin = new Vector2(0.5f, 0.5f);
-        _idleReticleRect.anchorMax = new Vector2(0.5f, 0.5f);
-        _idleReticleRect.sizeDelta = new Vector2(14f, 14f);
-
-        _idleReticleImage = go.GetComponent<Image>();
-        _idleReticleImage.sprite = _ringSprite;
-        _idleReticleImage.color = IdleReticleColor;
-        _idleReticleImage.raycastTarget = false;
+        _pinFleurGroup = go.GetComponent<RectTransform>();
+        _pinFleurGroup.anchorMin = new Vector2(0.5f, 0.5f);
+        _pinFleurGroup.anchorMax = new Vector2(0.5f, 0.5f);
+        _pinFleurGroup.pivot = new Vector2(0.5f, 0.5f);
+        _pinFleurGroup.sizeDelta = new Vector2(120f, 60f);
+        go.SetActive(false);
     }
 
     private void BuildBottomEdgeBar(Transform parent)
@@ -290,7 +535,6 @@ internal sealed class MapWarpOverlay
         fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        // Native button prompt container
         var promptGo = new GameObject("NativeButtonPrompt", typeof(RectTransform), typeof(LayoutElement));
         promptGo.transform.SetParent(_bottomBarRoot.transform, false);
         _promptContainerRect = promptGo.GetComponent<RectTransform>();
@@ -346,7 +590,6 @@ internal sealed class MapWarpOverlay
         _buttonSymbolFallback.color = BoneWhite;
         _buttonSymbolFallback.raycastTarget = false;
 
-        // Destination title matching top-left "Map" header style
         var tmpGo = new GameObject("DestinationTitleTMP", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(ContentSizeFitter));
         tmpGo.transform.SetParent(_bottomBarRoot.transform, false);
         _labelTmp = tmpGo.GetComponent<TextMeshProUGUI>();
@@ -475,7 +718,6 @@ internal sealed class MapWarpOverlay
         var hudCam = GameCameras.instance != null ? GameCameras.instance.hudCamera : null;
         if (hudCam != null && hudCam.orthographic && hudCam.orthographicSize > 0.01f)
         {
-            // World-space TMPro scales fontSize by 0.1 world units per point at unit transform scale.
             float worldHeightScale = Mathf.Abs(sourceTitle.transform.lossyScale.y);
             if (worldHeightScale > 0.001f)
             {
