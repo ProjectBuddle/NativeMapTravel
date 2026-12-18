@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using BepInEx;
-using UnityEngine;
+using Newtonsoft.Json;
 
 namespace NativeMapTravel.Discovery;
 
-[Serializable]
-internal sealed class TargetOverrideEntry
+public sealed class TargetOverrideEntry
 {
     public string sceneName = string.Empty;
+    public string targetSceneName = string.Empty;
     public string kind = string.Empty;
     public string pinNameContains = string.Empty;
     public string displayName = string.Empty;
@@ -21,10 +21,9 @@ internal sealed class TargetOverrideEntry
     public bool exclude = false;
 }
 
-[Serializable]
-internal sealed class TargetOverrideFile
+public sealed class TargetOverrideFile
 {
-    public TargetOverrideEntry[] overrides = Array.Empty<TargetOverrideEntry>();
+    public List<TargetOverrideEntry> overrides = new();
 }
 
 internal sealed class TargetOverrideTable
@@ -151,7 +150,7 @@ internal sealed class TargetOverrideTable
             return;
         }
 
-        var parsed = JsonUtility.FromJson<TargetOverrideFile>(json);
+        var parsed = JsonConvert.DeserializeObject<TargetOverrideFile>(json);
         if (parsed?.overrides == null)
         {
             return;
@@ -167,7 +166,7 @@ internal sealed class TargetOverrideTable
 
         if (NativeMapTravelPlugin.ConfigValues?.VerboseLogging.Value == true)
         {
-            NativeMapTravelPlugin.Log.LogInfo($"Loaded {parsed.overrides.Length} target override(s) from {sourceLabel}.");
+            NativeMapTravelPlugin.Log.LogInfo($"Loaded {parsed.overrides.Count} target override(s) from {sourceLabel}.");
         }
     }
 }

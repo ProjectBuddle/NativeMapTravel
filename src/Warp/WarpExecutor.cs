@@ -61,6 +61,14 @@ internal sealed class WarpExecutor
             yield break;
         }
 
+        if (!SceneValidator.HasAddressableScene(target.SceneName))
+        {
+            NativeMapTravelPlugin.Log.LogError(
+                $"Aborting warp to '{target.DisplayName}': Addressables has no scene key 'Scenes/{target.SceneName}'.");
+            ResetWarpFlags();
+            yield break;
+        }
+
         NativeMapTravelPlugin.Log.LogInfo(
             $"Warping to {target.Kind} '{target.DisplayName}' (scene={target.SceneName}, marker={target.RespawnMarkerName}, gate={target.EntryGateName}).");
 

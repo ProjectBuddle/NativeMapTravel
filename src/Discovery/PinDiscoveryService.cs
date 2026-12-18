@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using GlobalEnums;
 using HarmonyLib;
 using NativeMapTravel.Config;
@@ -103,24 +104,48 @@ internal sealed class PinDiscoveryService
                 continue;
             }
 
-            string sceneName = parentScene.Name;
-            if (string.IsNullOrEmpty(sceneName))
+            string rawSceneName = parentScene.Name;
+            if (string.IsNullOrEmpty(rawSceneName))
             {
                 continue;
             }
 
-            if (!TryClassifyPin(pin, sceneName, out WarpTargetKind kind))
+            if (!TryClassifyPin(pin, rawSceneName, out WarpTargetKind kind))
             {
                 continue;
             }
 
-            var overrideEntry = _overrides.FindMatch(sceneName, kind, pin.name);
+            var overrideEntry = _overrides.FindMatch(rawSceneName, kind, pin.name);
             if (overrideEntry is { exclude: true })
             {
                 continue;
             }
 
-            if (!IsTargetEnabledAndUnlocked(kind, sceneName, parentScene, pd, overrideEntry))
+            string? resolvedScene = !string.IsNullOrEmpty(overrideEntry?.targetSceneName)
+                ? overrideEntry!.targetSceneName
+                : SceneValidator.ResolveLoadableSceneName(parentScene, teleportMap, preferRespawnPoints: kind == WarpTargetKind.Bench);
+
+            if (string.IsNullOrEmpty(resolvedScene))
+            {
+                if (_config.VerboseLogging.Value && !_loggedPinSummary)
+                {
+                    NativeMapTravelPlugin.Log.LogWarning($"Skipping pin '{pin.name}' on map piece '{rawSceneName}': no loadable scene found.");
+                }
+
+                continue;
+            }
+
+            string sceneName = resolvedScene!;
+            if (overrideEntry == null && !string.Equals(sceneName, rawSceneName, StringComparison.OrdinalIgnoreCase))
+            {
+                overrideEntry = _overrides.FindMatch(sceneName, kind, pin.name);
+                if (overrideEntry is { exclude: true })
+                {
+                    continue;
+                }
+            }
+
+            if (!IsTargetEnabledAndUnlocked(kind, sceneName, rawSceneName, parentScene, pd, overrideEntry))
             {
                 continue;
             }
@@ -367,6 +392,7 @@ internal sealed class PinDiscoveryService
     private bool IsTargetEnabledAndUnlocked(
         WarpTargetKind kind,
         string sceneName,
+        string rawSceneName,
         GameMapScene parentScene,
         PlayerData pd,
         TargetOverrideEntry? overrideEntry)
@@ -383,7 +409,7 @@ internal sealed class PinDiscoveryService
                 // Vanilla Silksong does not consistently populate scenesEncounteredBench for all benches;
                 // active bench MapPins are already gated by MapPin.CanBeActive() and MapPinConditional,
                 // so verifying the room has been visited (or recorded as a respawn/bench) covers existing saves.
-                if (_visitedBenches.HasVisitedScene(sceneName))
+                if (_visitedBenches.HasVisitedScene(sceneName) || _visitedBenches.HasVisitedScene(rawSceneName))
                 {
                     return true;
                 }
@@ -393,12 +419,14 @@ internal sealed class PinDiscoveryService
                     return true;
                 }
 
-                if (pd.scenesVisited != null && pd.scenesVisited.Contains(sceneName))
+                if (pd.scenesVisited != null &&
+                    (pd.scenesVisited.Contains(sceneName) || pd.scenesVisited.Contains(rawSceneName)))
                 {
                     return true;
                 }
 
-                if (pd.scenesMapped != null && pd.scenesMapped.Contains(sceneName))
+                if (pd.scenesMapped != null &&
+                    (pd.scenesMapped.Contains(sceneName) || pd.scenesMapped.Contains(rawSceneName)))
                 {
                     return true;
                 }
@@ -608,7 +636,8 @@ internal sealed class PinDiscoveryService
 
     private static string CleanLocalizationString(string value)
     {
-        return value.Replace("<br>", " ").Replace("\r", " ").Replace("\n", " ").Trim();
+        string cleaned = value.Replace("<br>", " ").Replace("\r", " ").Replace("\n", " ");
+        return Regex.Replace(cleaned, @"\s+", " ").Trim();
     }
 
     private static string HumanizeIdentifier(string raw)

@@ -137,14 +137,14 @@
       "sceneName": "Bonetown",
       "kind": "Bench",
       "displayName": "Bone Bottom Bench",
-      "respawnMarkerName": "Death Respawn Marker",
+      "respawnMarkerName": "",
       "respawnType": 1
     },
     {
       "sceneName": "Belltown",
       "kind": "Bench",
       "displayName": "Bellhart Bench",
-      "respawnMarkerName": "Death Respawn Marker",
+      "respawnMarkerName": "",
       "respawnType": 1
     },
     {

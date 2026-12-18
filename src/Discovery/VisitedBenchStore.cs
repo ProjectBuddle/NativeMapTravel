@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using BepInEx;
 using GlobalEnums;
-using UnityEngine;
+using Newtonsoft.Json;
 
 namespace NativeMapTravel.Discovery;
 
-[Serializable]
 public sealed class VisitedBenchRecord
 {
     public string sceneName = string.Empty;
@@ -17,11 +16,10 @@ public sealed class VisitedBenchRecord
     public int mapZone;
 }
 
-[Serializable]
 public sealed class VisitedBenchSaveFile
 {
     public int profileId;
-    public VisitedBenchRecord[] benches = Array.Empty<VisitedBenchRecord>();
+    public List<VisitedBenchRecord> benches = new();
 }
 
 internal sealed class VisitedBenchStore
@@ -47,7 +45,7 @@ internal sealed class VisitedBenchStore
         {
             try
             {
-                var data = JsonUtility.FromJson<VisitedBenchSaveFile>(File.ReadAllText(path));
+                var data = JsonConvert.DeserializeObject<VisitedBenchSaveFile>(File.ReadAllText(path));
                 if (data?.benches != null)
                 {
                     foreach (var record in data.benches)
@@ -247,10 +245,10 @@ internal sealed class VisitedBenchStore
             var file = new VisitedBenchSaveFile
             {
                 profileId = profileId,
-                benches = flat.ToArray()
+                benches = flat
             };
 
-            File.WriteAllText(GetSlotPath(profileId), JsonUtility.ToJson(file, prettyPrint: true));
+            File.WriteAllText(GetSlotPath(profileId), JsonConvert.SerializeObject(file, Formatting.Indented));
         }
         catch (Exception ex)
         {
